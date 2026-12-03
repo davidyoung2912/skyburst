@@ -1,0 +1,48 @@
+export interface QuizQ { q: string; a: string; wrong: [string, string, string]; why?: string }
+
+/** Question banks. Each quiz draws 10 at random and shuffles the answers. */
+export const GUIDE_QUIZ: QuizQ[] = [
+  { q: 'Which damage type cannot hurt a Lead balloon?', a: 'Sharp', wrong: ['Explosive', 'Freezing', 'Magic'] },
+  { q: 'Which damage type cannot hurt a Black balloon?', a: 'Explosive', wrong: ['Sharp', 'Energy', 'Standard'] },
+  { q: 'Which damage type cannot hurt a White balloon?', a: 'Freezing', wrong: ['Sharp', 'Explosive', 'Standard'] },
+  { q: 'Purple balloons are immune to which damage?', a: 'Magic and energy', wrong: ['Sharp and explosive', 'Freezing only', 'Nothing'] },
+  { q: 'How much of a tower\'s cost do you get back when you sell it?', a: '70%', wrong: ['50%', '85%', '100%'] },
+  { q: 'How many lives do you get on Expert?', a: '25', wrong: ['50', '100', '150'] },
+  { q: 'How many towers do you start with unlocked?', a: '12', wrong: ['6', '15', '20'] },
+  { q: 'How many towers does clearing a map for the first time unlock?', a: '3', wrong: ['1', '5', '10'] },
+  { q: 'What does Strong targeting do?', a: 'Shoots the toughest balloon in range', wrong: ['Shoots the balloon closest to the exit', 'Shoots the balloon closest to the tower', 'Shoots the newest balloon'] },
+  { q: 'How many heroes can you field in one run?', a: 'One', wrong: ['Two', 'Three', 'All six'] },
+  { q: 'What is a hero\'s maximum level?', a: '10', wrong: ['5', '15', '20'] },
+  { q: 'How long does the free Freeze ability slow balloons?', a: '4 seconds', wrong: ['2 seconds', '8 seconds', '12 seconds'] },
+  { q: 'When does a Legend (tier 5) upgrade appear?', a: 'After a tower\'s main path reaches tier 4', wrong: ['At the start of the game', 'After round 20', 'When you sell a tower'] },
+  { q: 'What do you need to hit camo balloons?', a: 'Detection', wrong: ['More range', 'Explosive damage', 'A hero'] },
+  { q: 'From which round are round goals offered?', a: 'Round 3', wrong: ['Round 1', 'Round 5', 'Round 10'] },
+  { q: 'What is a power spot?', a: 'A place where one tower reaches several stretches of track', wrong: ['A tile that gives free cash', 'The tile nearest the exit', 'A spot where balloons stop'] },
+  { q: 'What happens to the early-send bonus as a round goes on?', a: 'It shrinks', wrong: ['It grows', 'It stays the same', 'It doubles at the end'] },
+  { q: 'Which targeting mode is best when blimps arrive?', a: 'Strong', wrong: ['First', 'Last', 'Close'] },
+  { q: 'What is a round-goal challenge?', a: 'An optional handicap that pays more cash', wrong: ['A free bonus', 'A hero ability', 'A new tower'] },
+  { q: 'How often does a mini-boss arrive?', a: 'Every 10th round', wrong: ['Every round', 'Every 5th round', 'Only on Expert'] },
+];
+
+export const HISTORY_QUIZ: QuizQ[] = [
+  { q: 'In what year did Atari\'s Rampart reach arcades?', a: '1990', wrong: ['1978', '1997', '2003'] },
+  { q: 'Who built Desktop Tower Defense?', a: 'Paul Preece', wrong: ['David Scott', 'George Fan', 'Brent Batas'] },
+  { q: 'Who designed Plants vs. Zombies?', a: 'George Fan', wrong: ['Paul Preece', 'Evan Hatampour', 'Michael Austin'] },
+  { q: 'In which country was Ninja Kiwi founded?', a: 'New Zealand', wrong: ['Uruguay', 'Sweden', 'Hungary'] },
+  { q: 'In which country is Ironhide, the maker of Kingdom Rush?', a: 'Uruguay', wrong: ['Poland', 'Germany', 'New Zealand'] },
+  { q: 'Which Shanghai studio made Arknights?', a: 'Hypergryph', wrong: ['Ironhide', 'Robot Entertainment', 'Hidden Path'] },
+  { q: 'How much did EA pay for PopCap in 2011?', a: '$750 million', wrong: ['$186 million', '$1.7 billion', '$50 million'] },
+  { q: 'DotA grew out of which StarCraft map?', a: 'Aeon of Strife', wrong: ['Turret Defense', 'Sunken Defense', 'Element TD'] },
+  { q: 'Which tower defense style makes the towers into walls that shape the enemy\'s path?', a: 'Mazing', wrong: ['Reverse', 'Lanes', 'Merging'] },
+  { q: 'Which game is the best-known example of "reverse tower defense"?', a: 'Anomaly: Warzone Earth', wrong: ['Kingdom Rush', 'Rampart', 'Bloons TD'] },
+  { q: 'Who made the Warcraft III mod Legion TD while still in high school?', a: 'Brent Batas', wrong: ['Lars Doucet', 'Anuke', 'Tony Goodman'] },
+  { q: 'Which company was granted the "Tower Defense" trademark in the US in 2008?', a: 'COM2US', wrong: ['PopCap', 'Ninja Kiwi', 'Armor Games'] },
+  { q: 'Which two-person Berlin studio made Thronefall?', a: 'Grizzly Games', wrong: ['Level Up Labs', 'Game in a Bottle', 'Element Studios'] },
+  { q: 'In what year did Bloons TD 6 launch?', a: '2018', wrong: ['2007', '2011', '2021'] },
+  { q: 'In what year did Kingdom Rush launch?', a: '2011', wrong: ['2007', '2009', '2013'] },
+  { q: 'Plants vs. Zombies began as a sequel to which game?', a: 'Insaniquarium', wrong: ['Peggle', 'Bejeweled', 'Zuma'] },
+  { q: 'Mindustry began life as an entry in what?', a: 'A game jam', wrong: ['A Kickstarter', 'A Flash portal contest', 'A Roblox event'] },
+  { q: 'Which game first showed the boss balloon called the M.O.A.B.?', a: 'Bloons TD 3', wrong: ['Bloons TD 6', 'Bloons TD 5', 'Bloons'] },
+  { q: 'Which studio is made up of veterans of Age of Empires developer Ensemble Studios?', a: 'Robot Entertainment', wrong: ['Hidden Path', 'Trendy Entertainment', 'Ironhide'] },
+  { q: 'Gems are combined and socketed into towers in which series?', a: 'GemCraft', wrong: ['Defense Grid', 'Dungeon Defenders', 'Fieldrunners'] },
+];
