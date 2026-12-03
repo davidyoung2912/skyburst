@@ -201,7 +201,8 @@ function ArcadePlay({ id, mode, onQuit, onAgain }: { id: string; mode: string; o
     resize();
     game.init({ W, H, fx, popped: (n = 1) => { pending += n; runPops += n; } });
     const ro = new ResizeObserver(resize); ro.observe(cv);
-    let started = false, finished = false, startedAt = 0;
+    let started = false, finished = false, startedAt = performance.now();
+    gstats.arcadeBegin(id, mode);   // on the books from the moment the game opens; counted as abandoned unless it ends
     const cdown = new StartCountdown();
     const toLocal = (e: PointerEvent): [number, number] => {
       if (matchMedia('(orientation: portrait)').matches) return [e.clientY, window.innerWidth - e.clientX - (hudEl ? hudEl.offsetHeight : 0)];
@@ -255,7 +256,7 @@ function ArcadePlay({ id, mode, onQuit, onAgain }: { id: string; mode: string; o
     raf = requestAnimationFrame(loop);
     return () => {
       cancelAnimationFrame(raf); ro.disconnect(); hro.disconnect();
-      if (started && !finished && performance.now() - startedAt > 1500) gstats.arcadeAbandon(id, mode, Math.round(performance.now() - startedAt), runPops);
+      if (!finished) gstats.arcadeAbandon(id, mode, started ? Math.round(performance.now() - startedAt) : 0, runPops);
       if (pending) progress.track('pops', pending);
       cv.removeEventListener('pointerdown', pd);
       window.removeEventListener('pointermove', pm);

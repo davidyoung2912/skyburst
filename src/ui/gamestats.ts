@@ -26,7 +26,9 @@ export interface GameStats {
   winStreak: number; bestWinStreak: number; longestRunMs: number; longestWinRounds: number;
   campaignPops: number; arcadePops: number;
   /** The run in progress (cleared when it ends or the game screen closes), so a run cut short by a reload is counted as abandoned on the next launch. */
-  open?: { kind: string; diff: string; map: number; chal?: string } | null;
+  open?: { kind: string; diff: string; map: number; chal?: string; ms?: number } | null;
+  /** The arcade run in progress, so one cut short by a reload or a killed tab is counted as abandoned on the next launch. */
+  arcOpen?: { id: string; mode: string } | null;
 }
 
 const blankDiff = (): DiffStat => ({ runs: 0, wins: 0, losses: 0, abandoned: 0, ms: 0, roundsSum: 0, progSum: 0, finished: 0, bestRound: 0, fastestWin: 0, livesLost: 0, pops: 0, towers: 0 });
@@ -65,6 +67,7 @@ const persist = () => {
   saveTimer = window.setTimeout(() => { if ((window as any).__wiped) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* ignore */ } }, 800);
   listeners.forEach((l) => l());
 };
+const flush = () => { clearTimeout(saveTimer); if ((window as any).__wiped) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* ignore */ } };
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 // ───── live session tracking: only counts time while the page is visible and the player has done something recently ─────
@@ -95,9 +98,19 @@ function foldRun(c: { map: number; chal?: string; diff: string; ms: number }, o:
 if (S.open) {
   const o = S.open; S.open = null;
   try {
-    const c = { map: o.map, chal: o.chal, diff: o.diff, ms: 0 };
+    const ms = o.ms ?? 0, c = { map: o.map, chal: o.chal, diff: o.diff, ms };
     foldRun(c, 'a', 0, 0, {}, 0);
-    const d = S.diff[o.diff] ?? (S.diff[o.diff] = blankDiff()); d.abandoned++;
+    const d = S.diff[o.diff] ?? (S.diff[o.diff] = blankDiff()); d.abandoned++; d.ms += ms;
+    const k = S.kinds[o.kind] ?? (S.kinds[o.kind] = { runs: 0, wins: 0, ms: 0 }); k.ms += ms;
+    mapRow(o.map).ms += ms; if (o.chal) chalRow(o.chal).ms += ms;
+  } catch { /* ignore */ }
+}
+if (S.arcOpen) {
+  const o = S.arcOpen; S.arcOpen = null;
+  try {
+    const a = S.arcade[o.id] ?? (S.arcade[o.id] = { plays: 0, ms: 0, scoreSum: 0, best: 0 });
+    a.abandoned = (a.abandoned ?? 0) + 1;
+    instRow('a:' + o.id).abandoned++;
   } catch { /* ignore */ }
 }
 const IDLE = 60_000;
@@ -111,7 +124,7 @@ function tick() {
   S.hourMs[now.getHours()] += ms; S.dowMs[now.getDay()] += ms;
   const dk = dayKey(now); S.days[dk] = (S.days[dk] ?? 0) + ms;
   if (sessionMs > S.longestSession) S.longestSession = sessionMs;
-  if (cur && !cur.ended) cur.ms += ms;
+  if (cur && !cur.ended) { cur.ms += ms; if (S.open) S.open.ms = cur.ms; }
   // keep the daily log to the last 120 days
   const keys = Object.keys(S.days); if (keys.length > 130) for (const k of keys.sort().slice(0, keys.length - 120)) delete S.days[k];
   persist();
@@ -128,7 +141,7 @@ export const gstats = {
     const bump = () => { lastActive = Date.now(); };
     for (const e of ['pointerdown', 'keydown', 'touchstart', 'wheel']) window.addEventListener(e, bump, { passive: true });
     window.setInterval(tick, 1000);
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { lastActive = Date.now(); S.last = Date.now(); } persist(); });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { lastActive = Date.now(); S.last = Date.now(); } persist(); if (document.visibilityState === 'hidden') flush(); });
     window.addEventListener('pagehide', () => { if ((window as any).__wiped) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* ignore */ } });
     persist();
   },
@@ -164,7 +177,7 @@ export const gstats = {
     if (chal) chalRow(chal).runs++;
     for (const key of instKeys({ map, chal })) { const r = instRow(key); r.runs++; (r.byDiff[diff] ??= { runs: 0, wins: 0, best: 0, ms: 0 }).runs++; }
     const k = S.kinds[kind] ?? (S.kinds[kind] = { runs: 0, wins: 0, ms: 0 }); k.runs++;
-    persist();
+    persist(); flush();   // written at once: the run is on the books (as abandoned if it is cut off) even if the page dies now
   },
   runEnd(r: { win: boolean; round: number; total: number; lostLives: number; pops: number; towers: number }, tally: Record<string, number> = {}) {
     if (!cur || cur.ended) return; cur.ended = true; S.open = null;
@@ -187,7 +200,7 @@ export const gstats = {
       S.winStreak++; S.bestWinStreak = Math.max(S.bestWinStreak, S.winStreak);
       S.longestWinRounds = Math.max(S.longestWinRounds, r.round);
     } else { d.losses++; S.winStreak = 0; }
-    persist();
+    persist(); flush();
   },
   /** Called when the game screen closes; counts as abandoned if the run never finished. */
   runClose(info?: { round: number; lostLives: number; tally: Record<string, number> }) {
@@ -198,11 +211,17 @@ export const gstats = {
       const d = S.diff[cur.diff] ?? (S.diff[cur.diff] = blankDiff()); d.abandoned++; d.ms += cur.ms;
       const k = S.kinds[cur.kind] ?? (S.kinds[cur.kind] = { runs: 0, wins: 0, ms: 0 }); k.ms += cur.ms;
       mapRow(cur.map).ms += cur.ms; if (cur.chal) chalRow(cur.chal).ms += cur.ms;
-      persist();
+      persist(); flush();
     }
     cur = null;
   },
+  /** Called when an arcade run's countdown finishes: written straight to storage so a killed page still leaves the marker. */
+  arcadeBegin(id: string, mode: string) {
+    S.arcOpen = { id, mode };
+    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* ignore */ }
+  },
   arcadeEnd(id: string, mode: string, score: number, ms: number, pops: number) {
+    S.arcOpen = null;
     const a = S.arcade[id] ?? (S.arcade[id] = { plays: 0, ms: 0, scoreSum: 0, best: 0 });
     a.plays++; a.pops = (a.pops ?? 0) + pops; a.ms += ms; a.scoreSum += score; a.best = Math.max(a.best, score);
     const k = `${id}:${mode}`; S.arcadeModes[k] = (S.arcadeModes[k] ?? 0) + 1;
@@ -210,15 +229,17 @@ export const gstats = {
     const r = instRow('a:' + id); r.plays++; r.ms += ms; r.pops += pops; r.scoreSum += score; r.best = Math.max(r.best, score);
     const md = (r.modes[mode] ??= { plays: 0, best: 0, sum: 0 }); md.plays++; md.sum += score; md.best = Math.max(md.best, score);
     r.scores.push({ t: Date.now(), s: score, m: mode, ms }); if (r.scores.length > 30) r.scores.shift();
-    persist();
+    persist(); flush();
   },
   /** An arcade game left before it ended (quit, back, restart): keeps the time and pops but is not a scored play. */
   arcadeAbandon(id: string, mode: string, ms: number, pops: number) {
+    S.arcOpen = null;
     const a = S.arcade[id] ?? (S.arcade[id] = { plays: 0, ms: 0, scoreSum: 0, best: 0 });
     a.abandoned = (a.abandoned ?? 0) + 1; a.abMs = (a.abMs ?? 0) + ms; a.pops = (a.pops ?? 0) + pops;
     S.arcadePops += pops;
     const r = instRow('a:' + id); r.abandoned++; r.abMs = (r.abMs ?? 0) + ms; r.pops += pops;
     persist();
+    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* ignore */ }
   },
   reset() {
     const launches = 1, first = Date.now();
