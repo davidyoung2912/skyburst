@@ -638,7 +638,18 @@ export class Game {
     this.buffDirty = true; this.emit();
   }
 
-  roundRbe = 0; roundProg = 0;
+  roundRbe = 0; roundProg = 0; roundN = 0; roundLeakRbe = 0;
+  /** Share of the round's balloon value that has entered the track, been popped, and escaped (all 0..1 of the whole round; also valid after the round ends). */
+  roundSplit(): { rel: number; pop: number; esc: number } {
+    if (this.roundRbe <= 0) return { rel: 0, pop: 0, esc: 0 };
+    let q = 0, alive = 0;
+    for (const x of this.queue) { const d = BALLOONS[x.type]; q += d.rbe * (d.pair ? 2 : 1); }
+    for (const b of this.balloons) if (!b.dead && !b.def.fake && !b.def.ghostFx) alive += b.def.rbe;
+    const R = this.roundRbe, rel = Math.max(0, Math.min(1, 1 - q / R)), esc = Math.max(0, Math.min(rel, this.roundLeakRbe / R));
+    return { rel, esc, pop: Math.max(0, Math.min(rel - esc, rel - esc - alive / R)) };
+  }
+  /** Balloons from this round's wave that have entered the track so far, and the wave's size. */
+  roundCount(): { x: number; y: number } { const y = Math.max(this.roundN, this.queue.length); return { x: Math.max(0, Math.min(y, y - this.queue.length)), y }; }
   /** 0..1 share of the current round's balloon value that has been popped or has left the track. */
   roundProgress(): number {
     if (!this.roundActive || this.roundRbe <= 0) return 0;
@@ -711,8 +722,8 @@ export class Game {
       this.bannerT = 2.2; this.bannerText = 'ROUND ' + this.round; const fac = this.mods.factions?.length ? CARD_BY_ID['enemy:' + this.mods.factions[this.mods.factions.length - 1]] : null;
       this.bannerSub = boss ? boss.toUpperCase() + ' INBOUND' : this.twist ? this.twist.icon + '  ' + this.twist.name.toUpperCase() : fac ? fac.glyph + '  ' + fac.name.toUpperCase() : lead ? 'Lead balloon: ' + lead : ''; this.bannerCol = boss ? '#ff5a5a' : this.twist ? this.twist.color : fac ? fac.color : '#ffd23a';
       if (boss) { this.bossT = 3; this.bossName = boss; } }
-    if (early) this.roundSpawned += this.queue.length; else { this.roundSpawned = this.queue.length; this.roundLeaked = 0; this.roundLeakTypes = {}; this.roundStartLives = this.lives; this.badRound = null; }
-    { const add = this.queue.reduce((a, q) => a + BALLOONS[q.type].rbe * (BALLOONS[q.type].pair ? 2 : 1), 0); if (early) { this.roundProg = this.roundProg * this.roundRbe / (this.roundRbe + add); this.roundRbe += add; } else { this.roundRbe = add; this.roundProg = 0; } }
+    if (early) this.roundSpawned += this.queue.length; else { this.roundSpawned = this.queue.length; this.roundLeaked = 0; this.roundLeakRbe = 0; this.roundLeakTypes = {}; this.roundStartLives = this.lives; this.badRound = null; }
+    { const add = this.queue.reduce((a, q) => a + BALLOONS[q.type].rbe * (BALLOONS[q.type].pair ? 2 : 1), 0); if (early) { this.roundProg = this.roundProg * this.roundRbe / (this.roundRbe + add); this.roundRbe += add; this.roundN += this.queue.length; } else { this.roundRbe = add; this.roundProg = 0; this.roundN = this.queue.length; } }
     this.objectiveRound();
     this.applyRegion();
     this.roundTime = 0;
@@ -1553,7 +1564,15 @@ export class Game {
   // ───────────── Main step ─────────────
   /** brief slow-motion on big moments (blimp pops, huge blasts) */
   hitStopT = 0;
+  /** Toasts, banners and the round intro run on the wall clock, so they stay up exactly as long on every device: game speed, a slow frame rate or the build-drawer slowdown never shorten or stretch them. */
+  private tickToasts(dtReal: number) {
+    const d = Math.min(dtReal, 0.25);
+    if (this.introT > 0) this.introT -= d;
+    if (this.bannerT > 0) this.bannerT -= d;
+    if (this.notices.length) { let gone = false; for (const n of this.notices) n.t -= d; const keep = this.notices.filter((n) => n.t > 0); if (keep.length !== this.notices.length) { this.notices = keep; gone = true; } if (gone) this.emit(); }
+  }
   update(dtReal: number) {
+    if (!this.paused) this.tickToasts(dtReal);
     if (this.hitStopT > 0) { this.hitStopT -= dtReal; dtReal *= 0.12; }
     const hold = this.buildOpen && !this.mods.rush ? this.buildPause : 'none';
     if (this.paused || this.over || hold === 'full') {
@@ -1596,8 +1615,6 @@ export class Game {
       }
     }
     this.flashBudget = 10;
-    if (this.introT > 0) this.introT -= dt;
-    if (this.notices.length) { let gone = false; for (const n of this.notices) n.t -= dt; const keep = this.notices.filter((n) => n.t > 0); if (keep.length !== this.notices.length) { this.notices = keep; gone = true; } if (gone) this.emit(); }
     for (let k = 0; k < 2; k++) {
       const d = this.insetTarget[k] - this.inset[k];
       this.inset[k] += Math.sign(d) * Math.min(Math.abs(d), 90 * dt);
@@ -2833,7 +2850,7 @@ export class Game {
         let lost = Math.ceil(Math.max(1, b.hp + d.children.reduce((s, c) => s + BALLOONS[c].rbe, 0))) * (this.restrict === 'double' ? 2 : 1);
         { let cut = 0; for (const q of this.towers) if (q.s.leakCut > cut) cut = q.s.leakCut; if (cut > 0) lost = Math.max(1, Math.ceil(lost * (1 - cut))); }
         if (this.leakMul !== 1) lost = Math.max(1, Math.round(lost * this.leakMul));
-        this.lives -= lost; this.lostLives += lost; this.st('leaked', lost); this.roundLeaked++; this.roundLeakTypes[d.id] = (this.roundLeakTypes[d.id] ?? 0) + lost; this.runLeakTypes[d.id] = (this.runLeakTypes[d.id] ?? 0) + lost; if (!this.firstLeakRound) this.firstLeakRound = this.round;
+        this.lives -= lost; this.lostLives += lost; this.st('leaked', lost); this.roundLeaked++; this.roundLeakRbe += d.rbe; this.roundLeakTypes[d.id] = (this.roundLeakTypes[d.id] ?? 0) + lost; this.runLeakTypes[d.id] = (this.runLeakTypes[d.id] ?? 0) + lost; if (!this.firstLeakRound) this.firstLeakRound = this.round;
         audio.play('leak');
         this.shake = Math.max(this.shake, Math.min(8, 2 + lost / 50));
         if (this.lives <= 0) { this.lives = 0; this.over = 'lose'; audio.play('lose'); }
@@ -4548,7 +4565,6 @@ export class Game {
     if (this.autoT > 0) { if (this.roundActive || this.over || this.goalOffer) this.autoT = 0; else if (!this.paused) { this.autoT -= dt; if (this.autoT <= 0) this.startRound(); } }
     if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) this.combo = 0; }
     if (this.bossT > 0) this.bossT -= dt;
-    if (this.bannerT > 0) this.bannerT -= dt;
     for (let i = this.fxQueue.length - 1; i >= 0; i--) { const q = this.fxQueue[i]; q.t -= dt; if (q.t <= 0) { this.fxQueue.splice(i, 1); q.fn(); } }
     for (const p of this.particles) {
       p.life -= dt;

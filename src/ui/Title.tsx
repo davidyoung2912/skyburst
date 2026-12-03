@@ -2,7 +2,6 @@ import { StatsModal } from './StatsModal';
 import { TROPHIES } from './trophies';
 import { togglePerf } from './perf';
 import { buzz } from './haptics';
-import { tips } from './tips';
 import { useScreenTips, useTipWhen } from './useTips';
 import { afterBoing } from './boing';
 import { BackupPanel } from './ShareHub';
@@ -16,7 +15,8 @@ import { Scurry } from './scurry';
 import { balloonSprite, drawBlimp, glow, SPR_K, towerIcon } from '../game/sprites';
 import { TOWERS } from '../game/towers';
 import { BalloonDef } from '../game/types';
-import { Book, Chart, Play, Speaker, Star, Gear } from './icons';
+import { ResetGameButton } from './ResetGame';
+import { Back, Book, Chart, Play, Speaker, Star, Gear } from './icons';
 import { CARD_BY_ID } from '../game/mission';
 import { ACHIEVEMENTS, COSMETICS, dailyChallenge, progress, ResetScope } from './progress';
 import { DIFFICULTIES } from '../game/maps';
@@ -565,7 +565,7 @@ export function Title({ data, update, onPlay, onAlmanac, onArcade, onDaily, onCh
             </button>
           ))}
         </div>
-        <div className="title-buttons">
+        <div className="title-buttons" onClickCapture={(e) => { const b = (e.target as HTMLElement).closest?.('.btn') as HTMLElement | null; if (b) { b.classList.remove('wig'); void b.offsetWidth; b.classList.add('wig'); window.setTimeout(() => b.classList.remove('wig'), 460); } }}>
           <div className="tb-row">
           <button className="btn btn-play" onClick={afterBoing(() => { if (!progress.guideSeen()) setModal('guideOffer'); else onPlay(); })}><Ai k="tPlay" />Play</button>
           <button className="btn btn-story" onClick={afterBoing(onStory)}><Ai k="book" />Story</button>
@@ -596,6 +596,7 @@ export function Title({ data, update, onPlay, onAlmanac, onArcade, onDaily, onCh
         return (
           <div className="modal-back" onClick={() => setModal('')}>
             <div className="modal wild-modal" onClick={(e) => e.stopPropagation()}>
+              <button className="icon-btn modal-x" onClick={() => setModal('')} aria-label="Back"><Back size={18} /></button>
               <h2 className="ttl"><Ai k="joker" size={40} />Today's Wildcard</h2>
               <p className="muted">Vote with your run: pick one extra twist for today's Daily, or play it as is. Everyone sees the same three choices.</p>
               <div className="wild-list">
@@ -615,6 +616,7 @@ export function Title({ data, update, onPlay, onAlmanac, onArcade, onDaily, onCh
             <SettingsPanel data={data} update={update} extra={<>
               <button className="opt-row" onClick={() => { audio.play('click'); setModal('style'); }}><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18c1.3 0 2-.8 2-1.8 0-1-.9-1.4-.9-2.4 0-1 .8-1.6 1.9-1.6H17a4 4 0 004-4c0-4.4-4-8.2-9-8.2z" fill="none" stroke="#fff" strokeWidth="2" strokeLinejoin="round" /><circle cx="7.5" cy="11" r="1.4" fill="#ff6a7a" /><circle cx="10.5" cy="7" r="1.4" fill="#ffd23a" /><circle cx="15" cy="7.5" r="1.4" fill="#6aff8a" /></svg><span><b>Style</b><small>Pick a look for your balloons and towers</small></span><em>›</em></button>
               <button className="opt-row" onClick={() => { audio.play('click'); setModal('backup'); }}><b className="tt-aa">⇪</b><span><b>Backup and Restore</b><small>Copy a code that saves your progress, or restore one.</small></span></button>
+              <ResetGameButton />
             </>} />
           </div>
         </div>
@@ -677,11 +679,6 @@ function TrophyModal({ onClose, update }: { onClose: () => void; update: (f: (s:
           ))}
         </div>
         <p className="muted tm-note">Showing your 12 most recent. The full list of every trophy, grouped by mode, is in Encyclopedia → Trophies.</p>
-        <div className="tm-tips">
-          <span><b>Quick tips</b><small>{progress.tipsOff() ? 'Turned off' : `${Object.keys(p.tips.seen).length} shown so far`}</small></span>
-          <button onClick={() => { audio.play('click'); if (progress.tipsOff()) progress.setTipsOff(false); else tips.skipAll(); }}>{progress.tipsOff() ? 'Turn On' : 'Skip All'}</button>
-          <button onClick={() => { audio.play('click'); tips.reset(); }}>Show Tips Again</button>
-        </div>
         <button className="btn-reset" onClick={() => { audio.play('click'); setResetting(true); }}><Ai k="trash" />Reset Stats…</button>
       </div>
       {resetting && <ResetModal onClose={() => setResetting(false)} update={update} />}

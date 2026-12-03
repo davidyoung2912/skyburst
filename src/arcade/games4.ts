@@ -137,7 +137,7 @@ export class RaiderRush implements ArcadeGame {
     }
   }
   hud(): Hud {
-    return { left: `$${this.score}`, center: this.combo >= 5 ? `×${1 + Math.floor(this.combo / 5) * 0.5} combo` : 'Raider Rush', right: this.mode === 'endless' ? '♥'.repeat(Math.max(0, this.lives)) : `${this.time.toFixed(1)}s` };
+    return { left: `$${this.score}`, center: this.combo >= 5 ? `×${1 + Math.floor(this.combo / 5) * 0.5} combo` : 'Raider Rush', right: this.mode === 'endless' ? '♥'.repeat(Math.max(0, this.lives)) : `${this.time.toFixed(1)}s`, time: this.mode === 'endless' ? undefined : this.time };
   }
   hint = 'Tap raiders to pop them and take the loot back · tap the Raider King several times · Lead balloons cost you cash';
 }
@@ -251,7 +251,7 @@ export class VaultGuard implements ArcadeGame {
     }
   }
   hud(): Hud {
-    return { left: `${this.score} pts`, center: this.combo >= 6 ? `×${1 + Math.floor(this.combo / 6)} combo` : 'Vault Guard', right: this.limit ? `${this.time.toFixed(1)}s` : `${Math.floor(this.elapsed)}s`, bar: this.gold / this.maxGold };
+    return { left: `${this.score} pts`, center: this.combo >= 6 ? `×${1 + Math.floor(this.combo / 6)} combo` : 'Vault Guard', right: this.limit ? `${this.time.toFixed(1)}s` : `${Math.floor(this.elapsed)}s`, bar: this.gold / this.maxGold, time: this.limit ? this.time : undefined };
   }
   hint = 'Tap raiders to pop them before they drain the vault · pop cutpurses to win the loot back · fill the charge, then tap the vault for a shockwave';
 }

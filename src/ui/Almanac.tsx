@@ -1,10 +1,12 @@
 import { useScreenTips, useTipWhen } from './useTips';
 import { Ai } from './AnimIcons';
 import { AmbientBg } from './AmbientBg';
-import { AutoJump } from './JumpChips';
+import { AutoJump, JumpChips } from './JumpChips';
+import { usePager, guideGroup, GUIDE_ORDER } from './infoPaging';
 import { TowerFx, BalloonLane } from './CardAnim';
 import { BALLOON_GROUPS, MAP_GROUPS } from './guideData';
 import { GuideContent } from './GuideContent';
+import { TowerCompare, ImmunityChart } from './NewUserTools';
 import React, { useEffect, useRef, useState } from 'react';
 import { BALLOON_LIST, TRAIT_INFO } from '../game/balloons';
 import { balloonIcon, towerIcon } from '../game/sprites';
@@ -53,6 +55,20 @@ export function Almanac({ onBack }: { onBack: () => void }) {
   const [open, setOpen] = useState<string | null>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const pager = usePager(rootRef, tab === 'guide' ? guideGroup : null, GUIDE_ORDER, [tab]);
+  /** Back-to-top for whichever tab body is showing: the body is found in the DOM so every tab gets it. */
+  const [showTop, setShowTop] = useState(false);
+  useEffect(() => {
+    setShowTop(false);
+    const id = window.setTimeout(() => {
+      const el = rootRef.current?.querySelector<HTMLElement>('.alm-body'); if (!el) return;
+      const on = () => setShowTop(el.scrollTop > 400);
+      el.addEventListener('scroll', on, { passive: true }); on();
+      cleanup = () => el.removeEventListener('scroll', on);
+    }, 60);
+    let cleanup = () => {};
+    return () => { window.clearTimeout(id); cleanup(); };
+  }, [tab]);
   // Opening an entry collapses the one above it, which shifts the list; bring the opened card's header back into view.
   const first = useRef(true);
   useEffect(() => {
@@ -75,22 +91,25 @@ export function Almanac({ onBack }: { onBack: () => void }) {
         <div><h1>Encyclopedia</h1><p>Every tower, upgrade path and balloon</p></div>
       </header>
       <div className="alm-tabs">
+        <button className={tab === 'guide' ? 'on' : ''} onClick={() => setTab('guide')}><span>Guide</span><small>How to</small></button>
+        <button className={tab === 'maps' ? 'on' : ''} onClick={() => setTab('maps')}><span>Maps</span><small>{Object.keys(FEATURE_INFO).length}</small></button>
+        <button className={tab === 'balloons' ? 'on' : ''} onClick={() => setTab('balloons')}><span>Balloons</span><small>{BALLOON_LIST.length}</small></button>
         <button className={tab === 'towers' ? 'on' : ''} onClick={() => setTab('towers')}><span>Towers</span><small>{TOWER_LIST.length}</small></button>
+        <button className={tab === 'raiders' ? 'on' : ''} onClick={() => setTab('raiders')}><span>Raiders</span><small>{RAIDERS.length}</small></button>
         <button className={tab === 'strikes' ? 'on' : ''} onClick={() => setTab('strikes')}><span>Strikes</span><small>{STRIKES.length}</small></button>
         <button className={tab === 'summons' ? 'on' : ''} onClick={() => setTab('summons')}><span>Summons</span><small>{FIELD.filter((f) => f.kind === 'summon').length}</small></button>
         <button className={tab === 'engineering' ? 'on' : ''} onClick={() => setTab('engineering')}><span>Engineering</span><small>{FIELD.filter((f) => f.kind === 'eng').length}</small></button>
-        <button className={tab === 'balloons' ? 'on' : ''} onClick={() => setTab('balloons')}><span>Balloons</span><small>{BALLOON_LIST.length}</small></button>
-        <button className={tab === 'raiders' ? 'on' : ''} onClick={() => setTab('raiders')}><span>Raiders</span><small>{RAIDERS.length}</small></button>
         <button className={tab === 'moments' ? 'on' : ''} onClick={() => setTab('moments')}><span>Moments</span><small>{MOMENTS.length}</small></button>
-        <button className={tab === 'maps' ? 'on' : ''} onClick={() => setTab('maps')}><span>Maps</span><small>{Object.keys(FEATURE_INFO).length}</small></button>
         <button className={tab === 'events' ? 'on' : ''} onClick={() => setTab('events')}><span>Events</span><small>{EVENTS.length}</small></button>
         <button className={tab === 'trophies' ? 'on' : ''} onClick={() => setTab('trophies')}><span>Trophies</span><small>{TROPHIES.length}</small></button>
-        <button className={tab === 'guide' ? 'on' : ''} onClick={() => setTab('guide')}><span>Guide</span><small>How to</small></button>
       </div>
-      <AutoJump host={rootRef} deps={[tab, mapUse]} />
+      {tab === 'guide' && <JumpChips cls="meta" items={GUIDE_ORDER.map((g) => ({ id: g, label: g }))} on={GUIDE_ORDER.indexOf(pager.page)} onPick={(k) => pager.setPage(GUIDE_ORDER[k])} />}
+      <AutoJump host={rootRef} deps={[tab, mapUse, pager.page]} min={tab === 'guide' ? 2 : undefined} />
+      {showTop && <button className="to-top" aria-label="Back to top" onClick={() => { rootRef.current?.querySelector<HTMLElement>('.alm-body')?.scrollTo({ top: 0, behavior: 'smooth' }); }}>↑ Top</button>}
       {tab === 'towers' ? (
         <div className="alm-body" ref={bodyRef} style={{ position: 'relative' }}>
           <p className="alm-rule">Upgrade rule: take one path all the way to tier 4, plus up to two upgrades in one other path.</p>
+          <TowerCompare />
           {CATEGORIES.map((c) => (
             <section key={c.id}>
               <h3 style={{ color: c.color }}>{c.name} <small>{c.blurb}</small></h3>
@@ -290,6 +309,7 @@ export function Almanac({ onBack }: { onBack: () => void }) {
         </div>
       ) : (
         <div className="alm-body">
+          <ImmunityChart />
           <div className="alm-balloon" style={{ display: 'block', marginTop: 4 }}>
             <b>Behaviours</b> <small>Small badges above a balloon show a special behaviour.</small>
             {TRAIT_INFO.map(([f, n, c, dsc]) => (

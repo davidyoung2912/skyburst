@@ -6,6 +6,7 @@ import { compileCustomMap, CustomMap, Decor, Detour, findCrossings, MAX_DETOURS,
 import { prettify } from '../game/prettify';
 import { decorCheck, Issue, junctionCheck, laneCurve, railCheck, simplify, nearestLane, portalCheck, Pt, segCheck, snapToLane, SpotKind, spotCheck, strokeToLane, validate, waterClear } from '../game/trackedit';
 import { Back } from './icons';
+import { PickThumb } from './MapSelect';
 import { Ai } from './AnimIcons';
 import { audio } from '../game/audio';
 
@@ -477,9 +478,8 @@ export function MapEditor({ mapId, theme: themeIn, onBack, onTest }: Props) {
       <div className="ed-styles">
         {THEMES.map((t, i) => (
           <button key={i} className="ed-style" onClick={() => { audio.init(); audio.play('click'); setTheme0(i); }} style={{ background: `linear-gradient(135deg, ${t.ground[2]}, ${t.ground[1]})`, ['--tc' as any]: t.accent }}>
-            <span className="ed-style-road" style={{ background: t.path[1], borderColor: t.path[0] }} />
-            <span className="ed-style-pool" style={{ background: t.water[0], borderColor: t.water[1] }} />
-            <strong>{t.name}</strong><small>{WATER_LABEL[i]} · {t.deco.filter((d, j, a) => a.indexOf(d) === j).slice(0, 3).join(', ')}</small>
+            <PickThumb idx={i * 5} cls="ed-style-img" />
+            <span className="ed-style-txt"><strong>{t.name}</strong><small>{WATER_LABEL[i]} · {t.deco.filter((d, j, a) => a.indexOf(d) === j).slice(0, 3).join(', ')}</small></span>
           </button>
         ))}
       </div>

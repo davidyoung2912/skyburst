@@ -134,7 +134,7 @@ export const SUBGENRES: { id: string; name: string; what: string; ex: string; sk
   { id: 'factory', name: 'Factory defence', what: 'You build a supply chain that feeds your defences.', ex: 'Mindustry, Arknights: Endfield\'s base ideas', sky: 'Not used. The economy is cash and income towers.' },
 ];
 
-/** Skyburst compared with the top 10, by the six patterns. */
+/** Skyburst compared with the top 10, by the ten patterns. */
 export const COMPARE_ROWS: { dim: string; top: string; sky: string }[] = [
   { dim: 'Signature twist', top: 'Blocking soldiers, merging, lanes, traps, characters or a hero.', sky: 'Round goals: optional handicaps and bonus goals for cash.' },
   { dim: 'Readable at a glance', top: 'Colour-coded balloons, lanes and minimal interfaces.', sky: 'Colour-coded balloons, scored map shapes, info panel on every tower and balloon.' },

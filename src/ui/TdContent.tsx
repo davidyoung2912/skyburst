@@ -151,6 +151,7 @@ const TRY = (
 );
 
 import { GAME_REFS } from './gameRefs';
+import { Myths } from './NewUserTools';
 import { Gallery, VsChart, BuildChallenge, TD_FACTS } from './TdExtras';
 import { useBookmarks, Star, SavedStrip, ReadNext, DidYouKnow, slug } from './extras';
 import { GameHead, GameLinks } from './GameThumb';
@@ -188,6 +189,10 @@ export function TdContent() {
         <h3 style={{ color: '#ffb23a' }}>Numbers and a mini wave <small>Skyburst against Bloons TD 6, then a build challenge</small></h3>
         <VsChart />
         <BuildChallenge />
+      </section>
+      <section>
+        <h3 style={{ color: '#ff9a3a' }}>Myths and facts <small>Seven things new players often get wrong</small></h3>
+        <Myths />
       </section>
       <section>
         <h3 style={{ color: '#7ad8ff' }}>Read more <small>Games this page compares against</small></h3>

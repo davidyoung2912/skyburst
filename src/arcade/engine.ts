@@ -291,7 +291,7 @@ export function popNote(combo: number, big = false) {
 }
 
 export interface ArcadeCtx { W: number; H: number; fx: Fx; popped: (n?: number) => void; }
-export interface Hud { left: string; right?: string; center?: string; bar?: number; }
+export interface Hud { left: string; right?: string; center?: string; bar?: number; /** Seconds left on a play-time countdown. The screen turns it into a top progress bar from the largest value seen (the starting allocation). */ time?: number; /** Tries left from a limited supply (darts, shots, attempts). Shown as a top meter, measured against the largest value seen. */ res?: number; }
 export interface ArcadeGame {
   id: string;
   score: number;

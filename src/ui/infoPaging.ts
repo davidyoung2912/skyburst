@@ -39,3 +39,8 @@ export function usePager(host: React.RefObject<HTMLElement>, groupOf: ((label: s
   }, [groupOf, ...deps]);   // eslint-disable-line
   return { page, setPage };
 }
+
+/** The How to Play sections, grouped into six top-level tabs (used by the How to Play page and the Encyclopedia's Guide tab). */
+const GUIDE_GROUPS: Record<string, string> = { 'The basics': 'Basics', 'Your first game': 'Basics', 'Find your starting setup': 'Basics', 'Problem solver': 'Strategy', 'Tower builder': 'Strategy', 'Power-ups and progress': 'Basics', 'Reading a map': 'Maps', 'Map features': 'Maps', 'Build order and scaling': 'Strategy', 'Openings by difficulty': 'Strategy', 'The numbers': 'Strategy', 'Common mistakes': 'Strategy' };
+export const guideGroup = (l: string) => l === 'Glossary' ? 'Glossary' : l.startsWith('Balloons:') ? 'Balloons' : l.startsWith('Towers:') ? 'Towers' : GUIDE_GROUPS[l] ?? 'Help';
+export const GUIDE_ORDER = ['Basics', 'Maps', 'Balloons', 'Towers', 'Strategy', 'Glossary', 'Help'];

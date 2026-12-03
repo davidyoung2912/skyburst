@@ -70,5 +70,5 @@ export function AutoJump({ host, deps, group, min = 3 }: { host: React.RefObject
       </>
     );
   }
-  return <JumpChips items={items} on={on} onPick={go} />;
+  return <JumpChips items={items.map((x) => ({ ...x, label: x.label.replace(/^(Balloons|Towers): /, '') }))} on={on} onPick={go} />;
 }

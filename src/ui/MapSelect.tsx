@@ -73,7 +73,7 @@ export function thumbAsync(idx: number, cb: () => void) {
   cv.toBlob((b) => { if (b && !thumbs.has(tk)) thumbs.set(tk, URL.createObjectURL(b)); cb(); }, 'image/jpeg', 0.82);
 }
 /** The details-panel preview: never paints on the spot. Shows the cached picture, or fills in once it is ready, fading in. */
-function PickThumb({ idx }: { idx: number }) {
+export function PickThumb({ idx, cls = 'diff-thumb' }: { idx: number; cls?: string }) {
   const [src, setSrc] = useState<string | undefined>(() => thumbs.get(thumbKey(idx)));
   useEffect(() => {
     const tk = thumbKey(idx);
@@ -84,7 +84,7 @@ function PickThumb({ idx }: { idx: number }) {
     thumbAsync(idx, () => { if (!dead) setSrc(thumbs.get(tk)); });
     return () => { dead = true; };
   }, [idx]);
-  return src ? <img className="diff-thumb thumb-in" src={src} alt="" decoding="async" /> : <div className="diff-thumb thumb-ph-box" />;
+  return src ? <img className={cls + ' thumb-in'} src={src} alt="" decoding="async" /> : <div className={cls + ' thumb-ph-box'} />;
 }
 function thumb(idx: number): string {
   const tk = thumbKey(idx);
@@ -224,6 +224,8 @@ export function MapSelect({ data, update, onBack, onStart, onCode, initialTab, o
   const firstUnplayed = Array.from({ length: 50 }, (_, i) => i).find((i) => !(data.medals[i]?.length)) ?? 49;
   const [theme, setTheme] = useState(initialTab ?? Math.min(9, Math.floor(Math.min(firstLocked - 1, firstUnplayed) / 5)));
   const mine = theme === 10;
+  const lastWorld = useRef(theme === 10 ? 0 : theme);
+  useEffect(() => { if (theme !== 10) lastWorld.current = theme; }, [theme]);
   const [, setMv] = useState(0);
   useEffect(() => onMapsChanged(() => setMv((n) => n + 1)), []);
   const [delId, setDelId] = useState<number | null>(null);
@@ -242,6 +244,8 @@ export function MapSelect({ data, update, onBack, onStart, onCode, initialTab, o
   const setLen = (l: MapLength) => { lastLen = l; setLenS(l); };
   const [mode, setModeS] = useState<PlayMode>(lastMode);
   const setMode = (m: PlayMode) => { lastMode = m; setModeS(m); };
+  const [lockMsg, setLockMsg] = useState('');
+  useEffect(() => { setLockMsg(''); }, [pick]);
   const [statScope, setStatScope] = useState<StatScope | null>(null);
   useScreenTips(() => ['m:intro'], { delay: 1300 });
   useTipWhen(pick !== null, 'm:diff', { delay: 600 });
@@ -268,10 +272,10 @@ export function MapSelect({ data, update, onBack, onStart, onCode, initialTab, o
     <div className="maps amb-host" style={{ ['--accent' as any]: th.accent, background: `linear-gradient(160deg, ${th.ground[1]}, #0d1022 70%)` }}>
       <AmbientBg kind="maps" color={th.accent} />
       <header className="maps-head">
-        <button className="icon-btn" onClick={onBack} aria-label="Back"><Back /></button>
+        <button className="icon-btn" onClick={() => { if (mine) { audio.play('click'); setTheme(lastWorld.current); setTabTap(lastWorld.current); window.setTimeout(() => setTabTap(null), 520); } else onBack(); }} aria-label="Back"><Back /></button>
         <Ai k="tPlay" size={44} />
         <div>
-          <h1>{mine ? 'My maps' : th.name}</h1>
+          <h1>{mine ? 'My Maps' : th.name}</h1>
           <p>{mine ? `${customCount()} of ${MAX_MAPS} saved` : `Maps ${theme * 5 + 1}–${theme * 5 + 5} of 50${theme === 0 ? ' + 2 larger maps' : ''}`}</p>
         </div>
       <nav className={'theme-tabs' + (tabsEntering ? ' entering' : '')}>
@@ -282,7 +286,7 @@ export function MapSelect({ data, update, onBack, onStart, onCode, initialTab, o
             <span>{i + 1}</span>
           </button>
         ))}
-        <button className={'theme-tab mine-tab' + (mine ? ' on' : '') + (tabTap === 10 ? ' tap' : '')} title="My maps" aria-label="My maps"
+        <button className={'theme-tab mine-tab' + (mine ? ' on' : '') + (tabTap === 10 ? ' tap' : '')} title="My Maps" aria-label="My Maps"
           onClick={() => { audio.init(); audio.play('click'); setTheme(10); setTabTap(10); window.setTimeout(() => setTabTap((v) => (v === 10 ? null : v)), 520); }}
           style={{ background: 'linear-gradient(135deg, #5a6adf, #2a3a8f)', ['--tc' as any]: '#ffd23a', ['--i' as any]: 10 }}><span>✎</span></button>
       </nav>
@@ -434,9 +438,10 @@ export function MapSelect({ data, update, onBack, onStart, onCode, initialTab, o
                 {PLAY_MODES.filter((m) => !(pick >= CUSTOM_BASE && m.id === 'mission') && !(largeInfo(pick) && m.id !== 'classic')).map((m) => {
                   const wins = (data.medals[pick] ?? []).length, total = medalsEarned(data);
                   const open = m.id === 'classic' || data.unlockAll || (m.id === 'mission' ? wins > 0 : total >= 3);
-                  return <button key={m.id} className={(mode === m.id ? 'on' : '') + (open ? '' : ' locked')} aria-pressed={mode === m.id} title={open ? m.blurb : m.id === 'mission' ? 'Win this map once to unlock' : 'Earn 3 medals to unlock'} onClick={() => { audio.play('click', 0.6); if (open) setMode(m.id); }}>{m.name}</button>;
+                  return <button key={m.id} className={(mode === m.id ? 'on' : '') + (open ? '' : ' locked')} aria-pressed={mode === m.id} title={open ? m.blurb : m.id === 'mission' ? 'Win this map once to unlock' : 'Earn 3 medals to unlock'} onClick={() => { audio.play('click', 0.6); if (open) { setMode(m.id); setLockMsg(''); } else { audio.play('clink'); setLockMsg(m.id === 'mission' ? `Mission unlocks when you win this map once (Classic mode). You have ${wins} win${wins === 1 ? '' : 's'} here.` : `Roguelite unlocks when you have earned 3 medals in total. You have ${total} so far.`); } }}>{!open && <span aria-hidden>🔒 </span>}{m.name}</button>;
                 })}
               </div>
+              {lockMsg && <p className="mode-lock-msg" role="status">{lockMsg}</p>}
               {mode !== 'classic' && (() => { const ms = missionFor(pick, mode); return (
                 <div className="mission-chips" aria-label="Mission">
                   {([ms.objective, ms.rule, ms.enemy] as const).map((c, i) => c ? <span key={i} className="mchip" style={{ ['--mc' as any]: c.color }} title={c.desc}><i>{c.glyph}</i><b>{c.name}</b><small>{SLOT_NAME[c.slot]}</small></span> : null)}

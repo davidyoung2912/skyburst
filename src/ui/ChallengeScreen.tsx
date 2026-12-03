@@ -50,8 +50,11 @@ export function ChallengeScreen({ onBack, onStart, data, update }: Props) {
   const total = LADDER.length * 3;
   const [sect, setSect] = useState(0);
   const lockUntil = useRef(0);
+  const [showTop, setShowTop] = useState(false);
   const onListScroll = () => {
-    const el = listRef.current; if (!el || performance.now() < lockUntil.current) return;
+    const el = listRef.current; if (!el) return;
+    setShowTop(el.scrollTop > 120);
+    if (performance.now() < lockUntil.current) return;
     const pad = parseFloat(getComputedStyle(el).paddingTop) || 0;
     const cards = Array.from(el.querySelectorAll<HTMLElement>('.chal-card'));
     const c = cards.find((x) => x.offsetTop - pad >= el.scrollTop - (el.clientHeight * 0.4)) ?? cards[cards.length - 1];
@@ -120,6 +123,7 @@ export function ChallengeScreen({ onBack, onStart, data, update }: Props) {
               return out;
             })}
           </div>
+          {showTop && <button className="to-top" aria-label="Back to top" onClick={() => { lockUntil.current = performance.now() + 700; setSect(0); listRef.current?.scrollTo({ top: 0, behavior: 'smooth' }); setShowTop(false); }}>↑ Top</button>}
         </div>
       )}
 

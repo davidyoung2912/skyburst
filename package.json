@@ -5,8 +5,9 @@
   "main": "index.js",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
-    "tc": "tsc"
+    "build": "node scripts/premaps.mjs && vite build",
+    "tc": "tsc",
+    "premaps": "node scripts/premaps.mjs"
   },
   "keywords": [],
   "author": "",

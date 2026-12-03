@@ -397,11 +397,29 @@ export function sigSimilarity(a: Set<number>, b: Set<number>): number {
 /** Penalty for resembling the neighbouring maps. */
 export const simPenalty = (sig: Set<number>, avoid: Set<number>[]) => 10 * Math.max(0, Math.max(0, ...avoid.map((o) => sigSimilarity(sig, o))) - 0.26);
 
+import PREMAPS from './premaps.json';
+const b64 = (s: string) => { const t = atob(s), u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return u; };
+/** Undo scripts/premaps-entry.ts: typed arrays were stored as base64 (exact, no rounding). */
+function revive(v: any): any {
+  if (Array.isArray(v)) return v.map(revive);
+  if (v && typeof v === 'object') {
+    if ('$f32' in v) return new Float32Array(b64(v.$f32).buffer);
+    if ('$u8' in v) return b64(v.$u8);
+    const o: any = {}; for (const k in v) o[k] = revive(v[k]); return o;
+  }
+  return v;
+}
+/** A default-set map that was generated ahead of time (npm run build), or undefined to generate it now. */
+const premade = (idx: number): MapDef | undefined => {
+  if ((globalThis as any).__NO_PREMAPS__) return undefined;
+  const raw = (PREMAPS as Record<string, unknown>)[idx];
+  return raw ? (revive(raw) as MapDef) : undefined;
+};
 const origCache: Record<number, MapDef> = {};
 /** The original (set 0) layout of a map: its features and lane count are the contract every regenerated layout must meet. */
 export function getOriginalMap(idx: number): MapDef {
   // the original pack uses the layout that scored best in an offline search of many candidates (see bestseeds.ts)
-  return origCache[idx] ??= buildMap(idx, 1337 + idx * 7919, { j: BEST_J[idx] ?? 0 });
+  return origCache[idx] ??= premade(idx) ?? buildMap(idx, 1337 + idx * 7919, { j: BEST_J[idx] ?? 0 });
 }
 
 /** Custom (player-made) maps live outside the generator: custommap.ts registers how to resolve them. */
@@ -422,7 +440,7 @@ function buildLarge(id: number): MapDef {
   } finally { WALK_BUDGET = 60000; }
 }
 export function getMap(idx: number): MapDef {
-  if (idx >= LARGE_BASE && idx < CUSTOM_BASE) return cache[idx] ??= largeInfo(idx) ? buildLarge(idx) : getMap(0);
+  if (idx >= LARGE_BASE && idx < CUSTOM_BASE) return cache[idx] ??= largeInfo(idx) ? (premade(idx) ?? buildLarge(idx)) : getMap(0);
   if (idx >= CUSTOM_BASE) return customResolver(idx) ?? getMap(0);   // a deleted map falls back to the first built-in one
   if (cache[idx]) return cache[idx];
   if (MAP_SET === 0) return (cache[idx] = getOriginalMap(idx));

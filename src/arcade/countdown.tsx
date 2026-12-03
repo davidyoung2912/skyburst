@@ -29,7 +29,7 @@ export class StartCountdown {
 }
 
 /** The countdown toast: game name, a ring that drains with each number, and a short hint. Shows GO! briefly at zero, then removes itself. */
-export function CountdownToast({ n, name, sub, hint }: { n: number; name: string; sub?: string; hint?: string }) {
+export function CountdownToast({ n, name, sub, hint, hold }: { n: number; name: string; sub?: string; hint?: string; hold?: boolean }) {
   const [gone, setGone] = useState(false);
   useEffect(() => {
     if (n > 0) { setGone(false); return; }
@@ -40,9 +40,9 @@ export function CountdownToast({ n, name, sub, hint }: { n: number; name: string
   const go = n <= 0, ready = n >= COUNT_READY;
   return (
     <div className="cd-wrap" role="status" aria-live="polite">
-      <div className={'cd-toast' + (go ? ' go' : '')}>
+      <div className={'cd-toast' + (go ? ' go' : '') + (hold ? ' hold' : '')}>
         <div className="cd-title">{name}{sub ? <small>{sub}</small> : null}</div>
-        <div className="cd-dial" key={n}>
+        <div className="cd-dial" key={n + (hold ? 'h' : '')}>
           <svg viewBox="0 0 100 100" aria-hidden="true">
             <circle className="cd-track" cx="50" cy="50" r="44" />
             {!go && <circle className="cd-ring" cx="50" cy="50" r="44" style={{ animationDuration: (ready ? READY_HOLD : COUNT_STEP) + 's' }} />}

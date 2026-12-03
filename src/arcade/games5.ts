@@ -170,7 +170,7 @@ export class LootRoulette implements ArcadeGame {
       return;
     }
   }
-  hud(): Hud { return { left: `$${this.score}`, center: `Round ${this.round}`, right: this.limit ? `${this.time.toFixed(1)}s` : this.mode === 'zen' ? `bank $${this.bank}` : '♥'.repeat(Math.max(0, this.lives)) }; }
+  hud(): Hud { return { left: `$${this.score}`, center: `Round ${this.round}`, right: this.limit ? `${this.time.toFixed(1)}s` : this.mode === 'zen' ? `bank $${this.bank}` : '♥'.repeat(Math.max(0, this.lives)), time: this.limit ? this.time : undefined }; }
   hint = 'Tap crates to open them · coins add to your bank · a bomb wipes the bank and costs a life · cash out before you push your luck';
 }
 
@@ -257,6 +257,6 @@ export class LockpickDefense implements ArcadeGame {
       if (Math.hypot(px - this.lx(i), py - this.ly()) < 34 && this.lockCd[i] <= 0) { this.lockCd[i] = 7; this.shield[i] = 2.5; this.fx.ring(this.lx(i), this.ly(), 8, '#8affff', 240, 0.4, 3); audio.play('clink', 0.7); for (const r of this.rs) if (r.lane === i && !r.fleeing) r.pick = 0; return; }
     }
   }
-  hud(): Hud { return { left: `${this.score} pts`, center: this.wave ? `Wave ${this.wave}` : 'Lockpick Defense', right: this.limit ? `${this.time.toFixed(1)}s` : `${Math.round(this.wallet)}%`, bar: this.wallet / 100 }; }
+  hud(): Hud { return { left: `${this.score} pts`, center: this.wave ? `Wave ${this.wave}` : 'Lockpick Defense', right: this.limit ? `${this.time.toFixed(1)}s` : `${Math.round(this.wallet)}%`, bar: this.wallet / 100, time: this.limit ? this.time : undefined }; }
   hint = 'Tap raiders to pop them before they finish picking the lock · tap a lock to reinforce it for a moment · pop thieves who run off to win the cash back';
 }

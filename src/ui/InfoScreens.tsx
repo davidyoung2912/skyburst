@@ -6,7 +6,7 @@ import { GuideContent } from './GuideContent';
 import { TdContent } from './TdContent';
 import { HistoryContent } from './HistoryContent';
 import { Ai } from './AnimIcons';
-import { usePager } from './infoPaging';
+import { usePager, guideGroup, GUIDE_ORDER } from './infoPaging';
 import { JumpChips } from './JumpChips';
 
 /** Back-to-top button plus remembered scroll position for a reading screen. */
@@ -26,11 +26,8 @@ function useReading(key: string, restore: boolean) {
 }
 
 /** The How to Play sections, grouped into six top-level tabs. */
-const GUIDE_GROUPS: Record<string, string> = { 'The basics': 'Basics', 'Power-ups and progress': 'Basics', 'Reading a map': 'Maps', 'Map features': 'Maps', 'Strategy': 'Strategy', 'Openings by difficulty': 'Strategy', 'The numbers': 'Strategy', 'Common mistakes': 'Strategy' };
-const guideGroup = (l: string) => l.startsWith('Balloons:') ? 'Balloons' : l.startsWith('Towers:') ? 'Towers' : GUIDE_GROUPS[l] ?? 'Help';
 
 /** The Tower Defense sections, grouped into seven top-level tabs. */
-const GUIDE_ORDER = ['Basics', 'Maps', 'Balloons', 'Towers', 'Strategy', 'Help'];
 const TD_ORDER = ['Overview', 'The genre', 'Try it', 'Other games', 'Compared', 'What we built', 'Maps'];
 const tdGroup = (l: string) => /^Skyburst at a glance/.test(l) ? 'Overview'
   : /^(How tower defense works|Why it is fun)/.test(l) ? 'The genre'

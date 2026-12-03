@@ -15,6 +15,7 @@ import { useScreenTips, useTipWhen } from '../ui/useTips';
 import { Ai } from '../ui/AnimIcons';
 import { JumpChips } from '../ui/JumpChips';
 import React, { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { audio } from '../game/audio';
 import { balloonIcon } from '../game/sprites';
 import { Back, Clock, Close, Help, Pause, Play, Star } from '../ui/icons';
@@ -130,6 +131,7 @@ export function ArcadeScreen({ onBack }: { onBack: () => void }) {
 
 function ArcadePlay({ id, mode, onQuit, onAgain }: { id: string; mode: string; onQuit: () => void; onAgain: () => void }) {
   const cvRef = useRef<HTMLCanvasElement>(null);
+  const hudRef = useRef<HTMLDivElement>(null);
   const gameRef = useRef<ArcadeGame | null>(null);
   const [hud, setHud] = useState<Hud>({ left: '' });
   const [count, setCount] = useState(COUNT_READY);
@@ -146,6 +148,16 @@ function ArcadePlay({ id, mode, onQuit, onAgain }: { id: string; mode: string; o
   const [playSec, setPlaySec] = useState(0);
   const endedRef = useRef(false); endedRef.current = !!end;
   const countRef = useRef(COUNT_READY); countRef.current = count;
+  /** The first-time rules card is up (or about to be): the Get Ready countdown waits, visibly and in logic, until it is dismissed. */
+  const rulesWaiting = () => tips.blocking() || tips.unseen(['r:a:' + id]).length > 0;
+  const timeMax = useRef(0), resMax = useRef(0);
+  useEffect(() => { timeMax.current = 0; resMax.current = 0; }, [id]);
+  const [cdHold, setCdHold] = useState(true);
+  const holdRef = useRef(true);
+  useEffect(() => {
+    const tick = () => { const h = rulesWaiting(); holdRef.current = h; setCdHold((v) => (v === h ? v : h)); };
+    tick(); const iv = window.setInterval(tick, 80); return () => window.clearInterval(iv);
+  }, []);   // eslint-disable-line
   useEffect(() => {
     let last = performance.now(), acc = 0;
     const idt = window.setInterval(() => {
@@ -167,6 +179,15 @@ function ArcadePlay({ id, mode, onQuit, onAgain }: { id: string; mode: string; o
     (window as any).__arcade = game;
     let W = 0, H = 0, dpr = 1;
     let pending = 0, runPops = 0;
+    // The playfield sits below the HUD (title row and any progress bars), so nothing is drawn under them.
+    const hudEl = hudRef.current;
+    const fit = () => {
+      const h = hudEl ? hudEl.offsetHeight : 0;
+      cv.style.top = h + 'px'; cv.style.height = `calc(100% - ${h}px)`;
+    };
+    flushSync(() => setHud(game.hud()));
+    fit();
+    const hro = new ResizeObserver(fit); if (hudEl) hro.observe(hudEl);
     const series: number[] = []; let nextSample = 1;
     const resize = () => {
       dpr = Math.min(2, devicePixelRatio || 1);
@@ -180,7 +201,7 @@ function ArcadePlay({ id, mode, onQuit, onAgain }: { id: string; mode: string; o
     let started = false, finished = false;
     const cdown = new StartCountdown();
     const toLocal = (e: PointerEvent): [number, number] => {
-      if (matchMedia('(orientation: portrait)').matches) return [e.clientY, window.innerWidth - e.clientX];
+      if (matchMedia('(orientation: portrait)').matches) return [e.clientY, window.innerWidth - e.clientX - (hudEl ? hudEl.offsetHeight : 0)];
       const r = cv.getBoundingClientRect();
       return [e.clientX - r.left, e.clientY - r.top];
     };
@@ -200,7 +221,7 @@ function ArcadePlay({ id, mode, onQuit, onAgain }: { id: string; mode: string; o
         t += dt;
         if (started && !finished && t >= nextSample) { series.push(game.score); nextSample += 1; }
         if (!started) {
-          cdown.update(dt, setCount); started = cdown.started;
+          if (!holdRef.current) { cdown.update(dt, setCount); started = cdown.started; }
         } else if (!finished) {
           game.update(dt, t);
           if (game.over) {
@@ -230,7 +251,7 @@ function ArcadePlay({ id, mode, onQuit, onAgain }: { id: string; mode: string; o
     };
     raf = requestAnimationFrame(loop);
     return () => {
-      cancelAnimationFrame(raf); ro.disconnect();
+      cancelAnimationFrame(raf); ro.disconnect(); hro.disconnect();
       if (pending) progress.track('pops', pending);
       cv.removeEventListener('pointerdown', pd);
       window.removeEventListener('pointermove', pm);
@@ -238,21 +259,31 @@ function ArcadePlay({ id, mode, onQuit, onAgain }: { id: string; mode: string; o
     };
   }, [id]);
 
+  /** Time or tries left as a fraction of the start, with a green / yellow / red phase (red below 25%, flashing). */
+  const meter = (() => {
+    if (hud.time === undefined && hud.res === undefined) return null;
+    const isT = hud.time !== undefined, v = (isT ? hud.time : hud.res) as number;
+    const ref = isT ? timeMax : resMax; ref.current = Math.max(ref.current, v);
+    const f = Math.max(0, Math.min(1, v / (ref.current || 1)));
+    return { isT, f, ph: f > 0.6 ? 'g' : f > 0.25 ? 'y' : 'r' };
+  })();
+
   return (
     <div className="arcade-play">
       <canvas ref={cvRef} />
-      <div className="ap-hud">
+      <div className="ap-hud" ref={hudRef}>
         <span className="ap-l">{hud.left}</span>
         <span className="ap-c"><b>{meta.name}</b>{hud.center && hud.center !== meta.name && <small>{hud.center}</small>}</span>
-        <span className="ap-r">{hud.right}</span>
+        <span className={'ap-r' + (meter ? ' ph-' + meter.ph : '')}>{hud.right}</span>
         <div className="ap-tools">
           <div className="hud-stat run-timer" title="Time in this game"><Clock size={16} />{fmtClock(playSec)}</div>
           <button className="icon-btn help-btn" onClick={() => { audio.play('click'); setIntelPrev(paused); setPaused(true); setIntel(true); }} aria-label="Field guide" title="What is on screen?"><Help size={20} /></button>
           <button className="icon-btn" onClick={() => { audio.play('click'); setPaused(true); }} aria-label="Pause"><Pause size={18} /></button>
         </div>
+        {meter && <div className={'ap-meter ph-' + meter.ph} role="progressbar" aria-label={meter.isT ? 'Time remaining' : 'Tries remaining'} aria-valuenow={Math.round(meter.f * 100)} aria-valuemin={0} aria-valuemax={100}><b style={{ width: `${meter.f * 100}%` }} /></div>}
         {hud.bar !== undefined && <i className="ap-bar"><b style={{ width: `${Math.max(0, Math.min(1, hud.bar)) * 100}%` }} /></i>}
       </div>
-      <CountdownToast n={count} name={meta.name} sub={meta.modes.find((m) => m.id === mode)?.name} hint={gameRef.current?.hint} />
+      <CountdownToast hold={cdHold} n={count} name={meta.name} sub={meta.modes.find((m) => m.id === mode)?.name} hint={gameRef.current?.hint} />
       {intel && <IntelPanel data={arcadeIntel(id, mode)} onClose={() => { setIntel(false); if (!intelPrev) setPaused(false); audio.play('click'); }} />}
       {paused && !end && !intel && (
         <div className="modal-back">

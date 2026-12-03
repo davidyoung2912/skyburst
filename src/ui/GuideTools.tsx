@@ -8,8 +8,8 @@ import { BASICS, MAP_BASICS, POWER_GUIDE, STRATEGY } from './guideData';
 import { FAQ, GLOSSARY, MISTAKES, NUMBERS, OPENINGS } from './guideExtra';
 import { progress } from './progress';
 
-const fmt = (n: number) => (n >= 100 ? Math.round(n).toString() : n >= 10 ? n.toFixed(1) : n.toFixed(2)).replace(/\.?0+$/, (m) => (m.includes('.') ? '' : m));
-const dpsOf = (def: TowerDef, tiers: number[]) => { const s = computeStats(def, tiers); return s.dmg > 0 && s.rate > 0 ? (s.dmg * s.count * Math.max(1, Math.min(s.pierce, 3))) / s.rate : 0; };
+export const fmt = (n: number) => (n >= 100 ? Math.round(n).toString() : n >= 10 ? n.toFixed(1) : n.toFixed(2)).replace(/\.?0+$/, (m) => (m.includes('.') ? '' : m));
+export const dpsOf = (def: TowerDef, tiers: number[]) => { const s = computeStats(def, tiers); return s.dmg > 0 && s.rate > 0 ? (s.dmg * s.count * Math.max(1, Math.min(s.pierce, 3))) / s.rate : 0; };
 
 /** Numbers computed from the real game stats: base and the best 4-2-0 crosspath. */
 export function TowerStats({ def }: { def: TowerDef }) {

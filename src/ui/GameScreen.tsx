@@ -383,6 +383,16 @@ export function GameScreen({ mapIdx, diff, data, update, onQuit, onRestart, onNe
   useEffect(() => { if (cheer) { const id = window.setTimeout(() => { setCheer(0); game.cheerFinished(); }, 3900); return () => clearTimeout(id); } }, [cheer]); // eslint-disable-line
   useEffect(() => { if (menu) { game.notices.length = 0; game.introT = 0; game.intro = null; game.bannerT = 0; setCheer(0); game.cheerFinished(); game.emit(); } }, [menu]); // eslint-disable-line   // opening the pause menu closes every toast
   useEffect(() => { if ((snap.roundActive || bonusRun !== null || !!game.goalOffer) && cheer) { setCheer(0); game.cheerFinished(); } }, [snap.roundActive, bonusRun, cheer, snap, game]); // eslint-disable-line   // starting the next round dismisses the round-clear toast at once
+  // every toast closes on a tap or click: the round-clear pill and the incoming-event warning here, the others on their own elements
+  useEffect(() => {
+    const on = (e: Event) => {
+      const el = e.target as HTMLElement | null;
+      if (el?.closest?.('.cheer-pill')) { setCheer(0); game.cheerFinished(); game.emit(); }
+      else if (el?.closest?.('.evt-warn') && game.evWarn) { game.evWarn = null; game.emit(); }
+    };
+    document.addEventListener('click', on);
+    return () => document.removeEventListener('click', on);
+  }, [game]);
   const openRunStats = () => {
     audio.play('click');
     const tl = game.runTally, i = gstats.inst('m:' + mapIdx);
@@ -795,13 +805,15 @@ export function GameScreen({ mapIdx, diff, data, update, onQuit, onRestart, onNe
   const closeHint = () => { game.hintMark = null; if (!hintPaused.current) game.paused = false; setHint(null); audio.play('click'); game.emit(); };
   const [runSec, setRunSec] = useState(0);
   const [roundPct, setRoundPct] = useState(0);
+  const [rc, setRc] = useState({ x: 0, y: 0 });
+  const [split, setSplit] = useState({ rel: 0, pop: 0, esc: 0 });
   useEffect(() => {
     let last = performance.now(), acc = 0;
     setRunSec(0);
     const id = window.setInterval(() => {
       const n = performance.now(), dt = n - last; last = n;
       if (!game.paused && !game.over && !tips.blocking()) acc += dt;
-      setRunSec(Math.floor(acc / 1000)); setRoundPct(game.roundProgress());
+      setRunSec(Math.floor(acc / 1000)); setRoundPct(game.roundProgress()); { const q = game.roundSplit(); setSplit((o) => (Math.abs(o.rel - q.rel) + Math.abs(o.pop - q.pop) + Math.abs(o.esc - q.esc) < 0.002 ? o : q)); } { const c = game.roundCount(); setRc((o) => (o.x === c.x && o.y === c.y ? o : c)); }
     }, 200);
     return () => window.clearInterval(id);
   }, [game]);
@@ -847,13 +859,17 @@ export function GameScreen({ mapIdx, diff, data, update, onQuit, onRestart, onNe
       <div className="stage" ref={wrapRef}>
         {zoomed && <button className="zoom-reset" onClick={() => { rendRef.current?.resetCam(); setZoomed(false); audio.play('click', 0.6); }} aria-label="Fit the whole map"><Ai k="map" size={20} />Fit Map</button>}
         <canvas ref={cvRef} onWheel={(e) => { const r = rendRef.current; if (!r || game.aim) return; r.zoomAt(r.zoom * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); setZoomed(r.zoom > 1.02); }} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onContextMenu={(e) => { e.preventDefault(); cancelPlace(); }} />
-        {(!rulesFirst || toastN > 0) && <RunToast ms={3000} key={runTok + ':' + toastN} diff={game.diff.id} dismiss={menu || shopOpen || !!selected || !!selBal || intelOpen || (toastN === 0 && (snap.roundActive || snap.round > 0))} name={chal ? chal.title : daily ? `Daily · ${game.map.name}` : game.map.name} sub={chal ? game.map.name + ' · ' + game.diff.name : game.diff.name + (len && len !== 'normal' ? ' · ' + len[0].toUpperCase() + len.slice(1) + ' (' + game.diff.rounds + ' rounds)' : '')} />}
+        {(!rulesFirst || toastN > 0) && <RunToast ms={3000} key={runTok + ':' + toastN} diff={game.diff.id} dismiss={menu || (toastN === 0 && (snap.roundActive || snap.round > 0))} name={chal ? chal.title : daily ? `Daily · ${game.map.name}` : game.map.name} sub={chal ? game.map.name + ' · ' + game.diff.name : game.diff.name + (len && len !== 'normal' ? ' · ' + len[0].toUpperCase() + len.slice(1) + ' (' + game.diff.rounds + ' rounds)' : '')} />}
         {/* HUD */}
         <div className="hud">
           <div className="hud-stat"><Heart size={20} /><CashNum v={snap.lives} /></div>
           <div className="hud-stat wallet"><Coin size={20} /><CashNum v={snap.cash} /><WalletFx cash={snap.cash} /></div>
-          <div className="hud-stat round">Round <b>{Math.max(1, snap.round)}</b><span>/{snap.total}</span>
-            <i className={'round-bar' + (snap.roundActive ? ' on' : '')} aria-label="Round progress"><b style={{ width: `${Math.round((snap.roundActive ? roundPct : 0) * 100)}%` }} /></i>
+          <div className="hud-stat round">{snap.roundActive ? <>Balloon <b>{rc.x}</b><span> /{rc.y}</span></> : <>Round <b className={snap.round >= 1 ? 'rd-done' : undefined}>{Math.max(1, snap.round)}</b><span>/{snap.total}</span></>}
+            {(() => {
+              const live = snap.roundActive, hold = !live && (!!snap.over || !!bad || cheer > 0) && split.rel > 0;
+              if (live || hold) { const r = Math.max(split.rel, 0.0001); return <i className="round-bar on split" aria-label="Round balloons"><b className="rb-rel" style={{ width: `${split.rel * 100}%` }}><u className="rb-pop" style={{ width: `${(split.pop / r) * 100}%` }} /><s className="rb-esc" style={{ width: `${(split.esc / r) * 100}%` }} /></b></i>; }
+              return <i className="round-bar" aria-label="Map progress"><b style={{ width: `${Math.round(Math.min(1, snap.round / Math.max(1, snap.total)) * 100)}%` }} /></i>;
+            })()}
           </div>
           <div className="hud-title" role="button" tabIndex={0} title="Show the map name" onClick={() => { audio.play('click', 0.5); setToastN((n) => n + 1); }}><b>{chal ? chal.title : daily ? `Daily · ${game.map.name}` : game.map.name}</b><small>{chal ? game.map.name + ' · ' + game.diff.name : game.diff.name}</small></div>
           <div className="hud-stat run-timer" title="Time in this run"><Clock size={16} />{fmtClock(runSec)}</div>

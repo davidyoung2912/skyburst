@@ -13,6 +13,7 @@ import { Quiz } from './Quiz';
 import { TowerStats, MapNotes, GuideSearch } from './GuideTools';
 import { progress } from './progress';
 import { GUIDE_QUIZ } from './quizData';
+import { FirstGame, PlaystyleFinder, ProblemSolver, TowerBuilder } from './NewUserTools';
 import { FAQ, GLOSSARY, MISTAKES, NUMBERS, OPENINGS } from './guideExtra';
 
 function Sec({ s }: { s: GSec }) {
@@ -65,6 +66,14 @@ export function GuideContent({ focus }: { focus?: string }) {
         <h3 style={{ color: '#ffd23a' }}>The basics <small>Goal, rounds, cash, towers</small></h3>
         {BASICS.map((s) => <Sec key={s.id} s={s} />)}
       </section>
+      <section id="g-first">
+        <h3 style={{ color: '#7bffb0' }}>Your first game <small>Ten steps, tick them off as you go</small></h3>
+        <FirstGame />
+      </section>
+      <section id="g-finder">
+        <h3 style={{ color: '#ffb23a' }}>Find your starting setup <small>Four questions</small></h3>
+        <PlaystyleFinder />
+      </section>
       <section id="g-power">
         <h3 style={{ color: '#ffe066' }}>Power-ups and progress <small>Heroes, Legends, abilities, Workshop</small></h3>
         {POWER_GUIDE.map((s) => <Sec key={s.id} s={s} />)}
@@ -103,7 +112,7 @@ export function GuideContent({ focus }: { focus?: string }) {
         const rest = g.name === 'Mini-bosses' ? BALLOON_LIST.filter((b) => !BALLOON_GROUPS.some((q) => q.ids.includes(b.id))) : [];
         return (
           <section key={g.name} id={'g-bal-' + g.name}>
-            <h3 style={{ color: g.color }}>{`Balloons: ${g.name}`} <small>{g.blurb}</small></h3>
+            <h3 style={{ color: g.color }}><span className="gpfx">Balloons: </span>{g.name} <small>{g.blurb}</small></h3>
             <div className="alm-balloons">
               {[...list, ...rest].map((b) => {
                 const it = balloonIntel(b);
@@ -128,7 +137,7 @@ export function GuideContent({ focus }: { focus?: string }) {
         const g = CAT_GUIDE[c.id];
         return (
           <section key={c.id} id={'g-tow-' + c.id}>
-            <h3 style={{ color: c.color }}>{`Towers: ${c.name}`} <small>{c.blurb}</small></h3>
+            <h3 style={{ color: c.color }}><span className="gpfx">Towers: </span>{c.name} <small>{c.blurb}</small></h3>
             <div className="guide-sec">
               <h4>{g.title}</h4>
               <p>{g.role}</p>
@@ -159,8 +168,16 @@ export function GuideContent({ focus }: { focus?: string }) {
           </section>
         );
       })}
+      <section id="g-solver">
+        <h3 style={{ color: '#ff7ab0' }}>Problem solver <small>Pick what is going wrong</small></h3>
+        <ProblemSolver />
+      </section>
+      <section id="g-builder">
+        <h3 style={{ color: '#7ad8ff' }}>Tower builder <small>Try upgrade paths and see the price</small></h3>
+        <TowerBuilder />
+      </section>
       <section id="g-strategy">
-        <h3 style={{ color: '#ff9a3a' }}>Strategy <small>Openings, scaling, bosses</small></h3>
+        <h3 style={{ color: '#ff9a3a' }}>Build order and scaling <small>Openings, scaling, bosses</small></h3>
         {STRATEGY.map((s) => <Sec key={s.id} s={s} />)}
       </section>
       <section id="g-openings">

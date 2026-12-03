@@ -432,7 +432,7 @@ export class ChainReaction implements ArcadeGame {
     if (!this.used) { x.fillStyle = 'rgba(255,255,255,0.8)'; x.font = '18px "Lilita One", sans-serif'; x.textAlign = 'center'; x.fillText('One tap — make it count', this.W / 2, this.H - 24); }
   }
   down(px: number, py: number) { if (this.used || this.over) return; this.used = true; this.blasts.push({ x: px, y: py, t: 0, max: 60 }); audio.play('boom'); }
-  hud(): Hud { return { left: `${this.score} pts`, center: `Level ${this.level} · ${this.popped}/${this.goal}`, right: `${this.tries} tries`, bar: Math.min(1, this.popped / Math.max(1, this.goal)) }; }
+  hud(): Hud { return { left: `${this.score} pts`, center: `Level ${this.level} · ${this.popped}/${this.goal}`, right: `${this.tries} tries`, bar: Math.min(1, this.popped / Math.max(1, this.goal)), res: this.tries }; }
   hint = 'One tap sets off a blast · every popped balloon explodes too · hit the goal';
 }
 
@@ -505,7 +505,7 @@ export class WhackAPop implements ArcadeGame {
     }
     this.combo = 0;
   }
-  hud(): Hud { return { left: `${this.score} pts`, center: this.combo >= 6 ? `×${1 + Math.floor(this.combo / 6)} combo` : 'Whack-a-Pop', right: `${this.time.toFixed(1)}s`, bar: this.time / 45 }; }
+  hud(): Hud { return { left: `${this.score} pts`, center: this.combo >= 6 ? `×${1 + Math.floor(this.combo / 6)} combo` : 'Whack-a-Pop', right: `${this.time.toFixed(1)}s`, time: this.time }; }
   hint = 'Tap balloons as they peek out · Lead takes 2 taps · avoid skull bombs';
 }
 

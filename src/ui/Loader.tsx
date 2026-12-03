@@ -12,7 +12,7 @@ import { thumbAsync } from './MapSelect';
 const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => window.setTimeout(r, 0)));
 
 interface Step { w: number; msg: string; run: (tick: (w: number) => void) => Promise<void> | void }
-const WT = { tower: 0.15, balloon: 0.15, map: 1.5, big: 12, thumb: 5 };   // the thumbnails are the slowest thing on a phone, so they carry real weight
+const WT = { tower: 0.15, balloon: 0.15, map: 0.2, big: 0.5, thumb: 2 };   // map layouts now come from premaps.json, so the previews are what is left to wait for   // the thumbnails are the slowest thing on a phone, so they carry real weight
 function buildSteps(): { steps: Step[]; total: number } {
   const steps: Step[] = [];
   let total = 2;
@@ -36,11 +36,13 @@ function buildSteps(): { steps: Step[]; total: number } {
   steps.push({ w: big.length * WT.big, msg: 'Building large maps', run: async (t) => {
     for (const id of big) { getMap(id); t(WT.big); await nextFrame(); }
   } });
-  // the first world's previews are painted here so Map Select opens with them already in place
-  const first = [0, 1, 2, 3, 4];
+  // every world's previews are painted here, so switching worlds in Map Select never waits for a picture
+  const first = [...Array.from({ length: 50 }, (_, i) => i), ...big];
   total += first.length * WT.thumb;
-  steps.push({ w: first.length * WT.thumb, msg: 'Painting previews', run: async (t) => {
-    for (const id of first) { await new Promise<void>((r) => { const to = window.setTimeout(r, 2500); thumbAsync(id, () => { clearTimeout(to); r(); }); }); t(WT.thumb); await nextFrame(); }
+  steps.push({ w: first.length * WT.thumb, msg: 'Painting map previews', run: async (t) => {
+    // a few at a time: drawing is quick, the slow part is the JPEG encode, which overlaps
+    const one = (id: number) => new Promise<void>((r) => { const to = window.setTimeout(r, 4000); thumbAsync(id, () => { clearTimeout(to); r(); }); }).then(() => t(WT.thumb));
+    for (let i = 0; i < first.length; i += 4) { await Promise.all(first.slice(i, i + 4).map(one)); await nextFrame(); }
   } });
   return { steps, total };
 }
@@ -193,7 +195,7 @@ export function Loader({ onDone }: { onDone: () => void }) {
       <h1 className="logo-word ld-logo" aria-hidden="true">
         {'SKYBURST'.split('').map((ch, i) => <span key={i} className={'bl ' + STYLES[i % STYLES.length]} style={{ ['--i' as any]: i }}>{ch}</span>)}
       </h1>
-      <div className="ld-msg"><span>{msg}</span><i className="ld-dots"><b>.</b><b>.</b><b>.</b></i></div>
+      <div className="ld-msg"><span>{msg}</span>{msg !== 'Ready!' && <i className="ld-dots"><b>.</b><b>.</b><b>.</b></i>}</div>
       <div className="ld-bar" aria-hidden="true"><div className="ld-fill" style={{ transform: `scaleX(${pct / 100})` }} /></div>
       <div className="ld-pct">{Math.round(pct)}%</div>
       <div className="ld-foot">Tap or swipe balloons to pop them</div>

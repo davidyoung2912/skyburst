@@ -93,7 +93,7 @@ export class EmpDefense implements ArcadeGame {
       popNote(this.combo); this.c.popped(); return;
     }
   }
-  hud(): Hud { return { left: `${this.score} pts`, center: this.combo >= 6 ? `×${1 + Math.floor(this.combo / 6)} combo` : 'EMP Defense', right: this.mode === 'zen' ? `${this.time.toFixed(1)}s` : '♥'.repeat(Math.max(0, this.lives)) }; }
+  hud(): Hud { return { left: `${this.score} pts`, center: this.combo >= 6 ? `×${1 + Math.floor(this.combo / 6)} combo` : 'EMP Defense', right: this.mode === 'zen' ? `${this.time.toFixed(1)}s` : '♥'.repeat(Math.max(0, this.lives)), time: this.mode === 'zen' ? this.time : undefined }; }
   hint = 'Tap Seekers before they reach their tower · tap a downed tower to reboot it';
 }
 
@@ -164,6 +164,6 @@ export class MirageHunt implements ArcadeGame {
       this.fx.burst(bx, b.y, B.pink, 12); this.fx.text(bx, b.y - 18, '+' + pts, '#fff', 18); popNote(this.combo); this.c.popped(); return;
     }
   }
-  hud(): Hud { return { left: `${this.score} pts`, center: this.combo >= 5 ? `×${1 + Math.floor(this.combo / 5)} combo` : 'Mirage Hunt', right: this.mode === 'endless' ? '♥'.repeat(Math.max(0, this.lives)) : `${this.time.toFixed(1)}s`, bar: this.mode === 'endless' ? undefined : this.time / (this.mode === 'blur' ? 30 : this.mode === 'zen' ? 60 : 40) }; }
+  hud(): Hud { return { left: `${this.score} pts`, center: this.combo >= 5 ? `×${1 + Math.floor(this.combo / 5)} combo` : 'Mirage Hunt', right: this.mode === 'endless' ? '♥'.repeat(Math.max(0, this.lives)) : `${this.time.toFixed(1)}s`, time: this.mode === 'endless' ? undefined : this.time }; }
   hint = 'Pop the solid balloons · shimmering fakes cost you · fill the lens, then tap it to expose fakes';
 }

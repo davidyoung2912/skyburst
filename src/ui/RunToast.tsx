@@ -7,6 +7,6 @@ export function RunToast({ name, sub, diff, ms = 2000, dismiss = false }: { name
   useEffect(() => { const id = window.setTimeout(() => setShow(false), ms); return () => window.clearTimeout(id); }, []);
   if (!show || dismiss) return null;
   return (
-    <div className="run-toast" aria-live="polite" style={{ animationDuration: ms + 'ms' }}><b>{name}</b>{sub && <small className={diff ? 'rt-sub' : undefined}>{diff && <DiffIcon id={diff} size={30} />}<span>{sub}</span></small>}</div>
+    <div className="run-toast" aria-live="polite" onClick={() => setShow(false)} style={{ animationDuration: ms + 'ms' }}><b>{name}</b>{sub && <small className={diff ? 'rt-sub' : undefined}>{diff && <DiffIcon id={diff} size={30} />}<span>{sub}</span></small>}</div>
   );
 }

@@ -5,14 +5,14 @@ import { audio } from '../game/audio';
 /** Wipes every saved byte (progress, stats, medals, settings) and reloads into a brand-new game. */
 export function wipeAllAndReload() {
   (window as any).__wiped = true;
-  try { for (const k of Object.keys(localStorage)) if (k.startsWith('skyburst') && k !== 'skyburst-maps-v1') localStorage.removeItem(k); } catch { /* storage unavailable */ }
+  try { for (const k of Object.keys(localStorage)) if ((k.startsWith('skyburst') || k.startsWith('sky.')) && k !== 'skyburst-maps-v1') localStorage.removeItem(k); } catch { /* storage unavailable */ }
   window.location.reload();
 }
 
 export function ResetGameButton() {
   const [ask, setAsk] = useState(false);
   return !ask ? (
-    <button className="btn btn-ghost btn-danger-ghost" onClick={() => { audio.play('click'); setAsk(true); }}><Ai k="trash" />Reset Game…</button>
+    <button className="btn-reset danger rg-btn" onClick={() => { audio.play('click'); setAsk(true); }}><Ai k="trash" />Reset Game…</button>
   ) : (
     <div className="confirm-box reset-game-box">
       <p><b>Reset the Entire Game?</b> Every medal, trophy, stat, unlock, setting and saved run is erased and the game restarts as if it were new. This cannot be undone.</p>
@@ -29,7 +29,7 @@ export function ResetGameModalButton() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button className="btn btn-ghost regen-btn reset-btn" onClick={() => { audio.play('click'); setOpen(true); }}><Ai k="trash" /><span>Reset Game</span></button>
+      <button className="btn btn-ghost regen-btn reset-btn rg-red" onClick={() => { audio.play('click'); setOpen(true); }}><Ai k="trash" /><span>Reset Game</span></button>
       {open && (
         <div className="modal-back" onClick={() => setOpen(false)}>
           <div className="modal regen-modal" onClick={(e) => e.stopPropagation()}>

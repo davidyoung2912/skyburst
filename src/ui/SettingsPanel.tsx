@@ -4,6 +4,7 @@ import { audio } from '../game/audio';
 import { MOMENTS } from '../game/momentsInfo';
 import type { Save } from './store';
 import { progress } from './progress';
+import { tips } from './tips';
 import { DIF_PRESETS, DIF_ROWS, difFactor, getDif, isDefaultDif } from './diffSettings';
 
 type Upd = (f: (s: Save) => Save) => void;
@@ -128,6 +129,7 @@ export function SettingsPanel({ data, update, extra, startTab = 'play' }: { data
             <Toggle on={!!data.tapLarge} label="Larger tap targets" tip="Bigger buttons and a more forgiving tower tap" onClick={() => update((s) => ({ ...s, tapLarge: !s.tapLarge }))} />
             <Seg label="Floating numbers" tip="Cash and damage text over the field" value={data.floatText ?? 'all'} opts={[{ id: 'all', label: 'All' }, { id: 'key', label: 'Important' }, { id: 'off', label: 'Off' }]} onPick={(v) => update((s) => ({ ...s, floatText: v }))} />
             <Toggle on={!progress.tipsOff()} label="Hints and tips" tip="Pop-up hints during play" onClick={() => { progress.setTipsOff(!progress.tipsOff()); bump((n) => n + 1); }} />
+            <button className="opt-row" onClick={() => { audio.play('click', 0.6); tips.reset(); progress.setTipsOff(false); bump((n) => n + 1); }}><span><b>Show tips again</b><small>Replays every hint and tip from the start (and turns hints on)</small></span><em>Replay</em></button>
             <Toggle on={!!data.bigText} label="Big text" tip="Makes text larger across the game" onClick={() => update((s) => ({ ...s, bigText: !s.bigText }))} />
             <Toggle on={!!data.calmColors} label="Calm colors" tip="Softer, less saturated colors" onClick={() => update((s) => ({ ...s, calmColors: !s.calmColors }))} />
             <Toggle on={!!data.reduceMotion} label="Reduce motion" tip="Fewer shakes, flashes and particle effects" onClick={() => update((s) => ({ ...s, reduceMotion: !s.reduceMotion }))} />

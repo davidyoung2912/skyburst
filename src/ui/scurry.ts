@@ -6,7 +6,7 @@ import { drawRaiderBody } from '../game/raiderArt';
 const POOL: [string, number][] = [['gremlin', 10], ['sprinter', 7], ['cutpurse', 7], ['pickpocket', 5], ['blinker', 4], ['brute', 3], ['ghoul', 3], ['leech', 4], ['bomber', 4], ['flicker', 4], ['swarmlings', 4], ['king', 2]];
 const K = 1.1;
 const ATTACK_SECS = 10;
-interface Sc { uid: number; def: RaiderDef; x: number; y: number; dir: number; exit: number; run: number; pause: number; vy: number; ph: number; flash: number; mode?: 'go' | 'sit' | 'leave'; ti?: number; sitT?: number; spark?: number; vt?: number; }
+interface Sc { uid: number; def: RaiderDef; x: number; y: number; dir: number; exit: number; run: number; pause: number; vy: number; ph: number; flash: number; mode?: 'go' | 'sit' | 'leave'; ti?: number; sitT?: number; spark?: number; vt?: number; ang?: number; wob?: number; wobT?: number; wobN?: number; }
 interface Pf { x: number; y: number; vx: number; vy: number; life: number; c: string; s: number; sm?: number; }
 
 export class Scurry {
@@ -63,8 +63,25 @@ export class Scurry {
         if (!tg) { this.attacked.delete(r.ti!); this.leave(r); }
         else {
           const ty = tg.y - 24 * r.def.scale * K, dx = tg.x - r.x, dy = ty - r.y, d = Math.hypot(dx, dy), sp = (150 * r.def.speed + 60) * dt;
-          if (d <= Math.max(6, sp)) { r.x = tg.x; r.y = ty; r.mode = 'sit'; r.sitT = ATTACK_SECS; r.dir = r.dir || 1; this.onAttack?.(r.ti!, true); }
-          else { r.x += dx / d * sp; r.y += dy / d * sp; if (Math.abs(dx) > 4) r.dir = dx > 0 ? 1 : -1; }
+          if (d <= Math.max(8, sp * 1.5)) { r.x = tg.x; r.y = ty; r.mode = 'sit'; r.sitT = ATTACK_SECS; r.dir = r.dir || 1; this.onAttack?.(r.ti!, true); }
+          else {
+            // a winding approach: the heading swings away from the straight line in wide, changing arcs, and settles onto it only near the letter
+            const bearing = Math.atan2(dy, dx);
+            if (r.ang === undefined) { r.ang = bearing + (Math.random() < 0.5 ? -1 : 1) * (0.8 + Math.random() * 0.7); r.wob = 0; r.wobT = (Math.random() < 0.5 ? -1 : 1) * (0.9 + Math.random() * 0.7); r.wobN = 0.5 + Math.random(); }
+            r.wobN! -= dt;
+            if (r.wobN! <= 0) { r.wobN = 0.7 + Math.random() * 1.2; const flip = Math.random() < 0.55; r.wobT = (flip ? -Math.sign(r.wobT || 1) : Math.sign(r.wobT || 1)) * (0.7 + Math.random() * 0.9); }
+            r.wob! += (r.wobT! - r.wob!) * Math.min(1, dt * 1.6);
+            const k = Math.max(0, Math.min(1, (d - 70) / 260));
+            const want = bearing + r.wob! * k;
+            let da = want - r.ang; da = Math.atan2(Math.sin(da), Math.cos(da));
+            const turn = (d < 110 ? 9 : 3.4) * dt;
+            r.ang += Math.max(-turn, Math.min(turn, da));
+            const nx = r.x + Math.cos(r.ang) * sp, ny = r.y + Math.sin(r.ang) * sp;
+            r.x = nx; r.y = Math.max(H * 0.06, Math.min(H * 0.97, ny));
+            // keep on screen once it has come in (arcs never carry it off the sides)
+            if (r.x > 0 && r.x < W) r.x = Math.max(8, Math.min(W - 8, r.x)); else if (r.x <= 0 && Math.cos(r.ang) < 0) r.ang = Math.PI - r.ang; else if (r.x >= W && Math.cos(r.ang) > 0) r.ang = Math.PI - r.ang;
+            if (Math.abs(Math.cos(r.ang)) > 0.15) r.dir = Math.cos(r.ang) > 0 ? 1 : -1;
+          }
           continue;
         }
       }

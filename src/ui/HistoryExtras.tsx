@@ -158,4 +158,10 @@ export const HIST_FACTS = [
   'Warcraft III: The Frozen Throne hides a tower-defense scenario inside an official campaign, a nod from Blizzard to the mod scene.',
   'Thronefall was made by two people, Paul Schnepf and Jonas Tyroller.',
   'Flash Element TD got about 2 million plays in its first two days.',
+  'StarCraft: Brood War fan maps called Turret Defense (May 2000) and Sunken Defense (November 2001) were among the earliest tower defense games.',
+  'Final Fantasy VII (1997) hid an early tower-defense-style minigame, Fort Condor.',
+  'Desktop Tower Defense came from Paul Preece noticing in 2006 that no game let you build a maze out of towers.',
+  'Master of Defense, released in November 2005, is often named as the first stand-alone tower defense game on PC.',
+  'Dungeon Defenders (October 2010) brought the genre to a third-person view and sold over 250,000 copies in its first two weeks.',
+  'Element TD and Gem Tower Defense both began in February 2006 as Warcraft III custom maps.',
 ];

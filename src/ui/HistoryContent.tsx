@@ -5,6 +5,7 @@ import { HISTORY_QUIZ } from './quizData';
 import { MORE_GAMES, PEOPLE, SOURCE_LINKS } from './historyExtra';
 import { COUNTS } from './tdPromo';
 import { GAME_REFS } from './gameRefs';
+import { Words } from './NewUserTools';
 import { Scrubber, BranchPanel, Compare, TryIt, AncestorQuiz, HIST_FACTS } from './HistoryExtras';
 import { useBookmarks, Star, SavedStrip, ReadNext, DidYouKnow, slug } from './extras';
 import { GameHead, GameLinks, RowRef } from './GameThumb';
@@ -115,6 +116,10 @@ function Timeline() {
           ))}
         </div>
         {!k && <div className="guide-sec"><p>{SHIFTS.outro}</p></div>}
+      </section>}
+      {!k && <section>
+        <h3 style={{ color: '#7bffb0' }}>Words of the genre <small>Where the vocabulary came from</small></h3>
+        <Words />
       </section>}
     </>
   );

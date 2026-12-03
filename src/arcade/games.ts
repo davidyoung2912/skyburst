@@ -97,7 +97,7 @@ export class PopRush implements ArcadeGame {
   }
   down(px: number, py: number) { const b = this.hitAt(px, py, 10); if (b) this.pop(b); }
   move(px: number, py: number, down: boolean) { if (!down) return; const b = this.hitAt(px, py, 2); if (b && b.kind !== 'bomb' && b.kind !== 'fake') this.pop(b); }
-  hud(): Hud { return { left: `${this.score} pts`, center: this.combo >= 5 ? `×${1 + Math.floor(this.combo / 5)} combo` : 'Pop Rush', right: this.mode === 'endless' ? `Missed ${this.misses}/10` : `${this.time.toFixed(1)}s`, bar: this.mode === 'endless' ? 1 - this.misses / 10 : this.time / (this.mode === 'zen' ? 60 : 30) }; }
+  hud(): Hud { return { left: `${this.score} pts`, center: this.combo >= 5 ? `×${1 + Math.floor(this.combo / 5)} combo` : 'Pop Rush', right: this.mode === 'endless' ? `Missed ${this.misses}/10` : `${this.time.toFixed(1)}s`, bar: this.mode === 'endless' ? 1 - this.misses / 10 : undefined, time: this.mode === 'endless' ? undefined : this.time }; }
   hint = this.mode === 'fuse' ? 'Strobing Fuse balloons pop everything around them' : this.mode === 'mirage' ? 'Shimmering fakes cost 2s · pop the solid ones' : 'Tap or swipe to pop · gold = +3s · skull bombs cost 4s';
 }
 
@@ -177,7 +177,7 @@ export class SkySlicer implements ArcadeGame {
     this.lastX = px; this.lastY = py;
   }
   up() { this.sliceCount = 0; }
-  hud(): Hud { return { left: `${this.score} sliced`, center: 'Sky Slicer', right: this.mode === 'timed' || this.mode === 'zen' ? `${this.time.toFixed(1)}s` : '♥'.repeat(Math.max(0, this.lives)) + '♡'.repeat(Math.max(0, 3 - this.lives)), bar: this.mode === 'timed' ? this.time / 60 : undefined }; }
+  hud(): Hud { return { left: `${this.score} sliced`, center: 'Sky Slicer', right: this.mode === 'timed' || this.mode === 'zen' ? `${this.time.toFixed(1)}s` : '♥'.repeat(Math.max(0, this.lives)) + '♡'.repeat(Math.max(0, 3 - this.lives)), time: this.mode === 'timed' || this.mode === 'zen' ? this.time : undefined }; }
   hint = 'Swipe to slice · never slice the metal Lead balloons · don\'t let balloons drop';
 }
 
@@ -329,7 +329,7 @@ export class TowerPop implements ArcadeGame {
   down(px: number, py: number) { this.aim = { x: px, y: py }; }
   move(px: number, py: number, down: boolean) { if (down) this.aim = { x: px, y: py }; }
   up(px: number, py: number) { if (this.aim) this.fire(px, py); this.aim = null; }
-  hud(): Hud { return { left: `${this.score} popped`, center: this.shot < this.shots.length ? SHOT_INFO[this.shots[this.shot]] : 'Final tally', right: `${this.shots.length - this.shot} shots` }; }
+  hud(): Hud { return { left: `${this.score} popped`, center: this.shot < this.shots.length ? SHOT_INFO[this.shots[this.shot]] : 'Final tally', right: `${this.shots.length - this.shot} shots`, res: this.shots.length - this.shot }; }
   hint = 'Drag to aim, release to fire · every shot uses a different tower';
 }
 
@@ -504,7 +504,7 @@ export class BalloonMatch implements ArcadeGame {
     if (g.length >= 8) audio.play('bonus');
     this.settle();
   }
-  hud(): Hud { return { left: `${this.score} pts`, center: 'Balloon Match', right: this.mode === 'timed' ? `${Math.ceil(this.time)}s left` : `Row in ${Math.ceil(this.rowT)}s`, bar: this.mode === 'timed' ? this.time / 90 : undefined }; }
+  hud(): Hud { return { left: `${this.score} pts`, center: 'Balloon Match', right: this.mode === 'timed' ? `${Math.ceil(this.time)}s left` : `Row in ${Math.ceil(this.rowT)}s`, time: this.mode === 'timed' ? this.time : undefined }; }
   hint = 'Tap groups of 3+ matching balloons · ✸ balloons blast everything around them';
 }
 
@@ -567,7 +567,7 @@ export class DartAlley implements ArcadeGame {
     audio.play('dart'); audio.play('bolt', 0.5);
     if (this.flying.length === 1) this.streak = 0;
   }
-  hud(): Hud { return { left: `${this.score} pts`, center: this.mode === 'wind' ? `Wind ${this.wind > 0 ? '→' : '←'} ${Math.round(Math.abs(this.wind) / 42)}` : 'Dart Alley', right: `${this.darts} darts` }; }
+  hud(): Hud { return { left: `${this.score} pts`, center: this.mode === 'wind' ? `Wind ${this.wind > 0 ? '→' : '←'} ${Math.round(Math.abs(this.wind) / 42)}` : 'Dart Alley', right: `${this.darts} darts` , res: this.darts }; }
   hint = 'Tap anywhere to fire as the turret sweeps · darts pierce 3 · gold = +5';
 }
 
