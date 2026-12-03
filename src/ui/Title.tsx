@@ -1,4 +1,4 @@
-import { StatsModal } from './StatsModal';
+import { ResetStatsBtn, StatsModal } from './StatsModal';
 import { TROPHIES } from './trophies';
 import { togglePerf } from './perf';
 import { buzz } from './haptics';
@@ -12,13 +12,14 @@ import { audio } from '../game/audio';
 import { SettingsPanel } from './SettingsPanel';
 import { BALLOONS, BALLOON_LIST } from '../game/balloons';
 import { Scurry } from './scurry';
+import { Critters } from './critters';
 import { balloonSprite, drawBlimp, glow, SPR_K, towerIcon } from '../game/sprites';
 import { TOWERS } from '../game/towers';
 import { BalloonDef } from '../game/types';
 import { ResetGameButton } from './ResetGame';
 import { Back, Book, Chart, Play, Speaker, Star, Gear } from './icons';
 import { CARD_BY_ID } from '../game/mission';
-import { ACHIEVEMENTS, COSMETICS, dailyChallenge, progress, ResetScope } from './progress';
+import { ACHIEVEMENTS, COSMETICS, dailyChallenge, progress } from './progress';
 import { DIFFICULTIES } from '../game/maps';
 import { Save } from './store';
 
@@ -28,7 +29,7 @@ interface Props { data: Save; update: (f: (s: Save) => Save) => void; onPlay: ()
 const LETTER_STYLES = ['rainbow', 'zebra', 'ghost', 'lead', 'ceramic', 'camo', 'glass', 'gold', 'speed', 'regen'] as const;
 const WORD = 'SKYBURST';
 
-type FxApi = { volley: () => void; blast: () => void; storm: () => void; laser: () => void; saws: () => void; gold: () => void };
+type FxApi = { volley: () => void; blast: () => void; storm: () => void; laser: () => void; saws: () => void; rockets: () => void };
 
 const SHOWCASE: { id: string; fx: keyof FxApi; label: string }[] = [
   { id: 'needle', fx: 'volley', label: 'Needle volley' },
@@ -36,7 +37,7 @@ const SHOWCASE: { id: string; fx: keyof FxApi; label: string }[] = [
   { id: 'coil', fx: 'storm', label: 'Chain lightning' },
   { id: 'prism', fx: 'laser', label: 'Laser sweep' },
   { id: 'saw', fx: 'saws', label: 'Saw storm' },
-  { id: 'mine', fx: 'gold', label: 'Gold rush' },
+  { id: 'rocket', fx: 'rockets', label: 'Rocket salvo' },
 ];
 
 export function Title({ data, update, onPlay, onAlmanac, onArcade, onDaily, onChallenge, onGuide, onTd, onStory, onHistory, onPractice }: Props) {
@@ -75,6 +76,7 @@ export function Title({ data, update, onPlay, onAlmanac, onArcade, onDaily, onCh
     type Txt = { x: number; y: number; s: string; life: number; c: string; size: number };
     let bs: B[] = [];
     const scurry = new Scurry(3, 3);
+    const critters = new Critters();
     scurryRef.current = scurry;
     scurry.onKill = (kx, ky) => { explode(kx, ky, 120); shake = 16; audio.play('blimpPop'); audio.play('clink', 0.5); scorePop(kx, ky); };
     scurry.onAttack = (i, on) => { const el = letterRefs.current[i]; if (el) el.classList.toggle('deact', on); };
@@ -135,13 +137,31 @@ export function Title({ data, update, onPlay, onAlmanac, onArcade, onDaily, onCh
     let prevSky: HTMLCanvasElement | null = null, skyFade = 1, nextWx = 10;
     let rainA = raining ? 1 : 0, nightA = mood === 'night' ? 1 : 0, auroraA = mood === 'aurora' ? 1 : 0;
     const MOODS: ('day' | 'sunset' | 'night' | 'aurora')[] = ['day', 'sunset', 'night', 'aurora'];
+    // extra weather on top of the rain: snow, fog, drifting leaves or petals, a rainbow after rain, sun rays, meteors. One at a time, fading in and out.
+    type Wx = 'none' | 'snow' | 'fog' | 'leaves' | 'petals' | 'rainbow' | 'rays' | 'meteors' | 'wind';
+    let wxKind: Wx = 'none', wxTarget: Wx = 'none', wxA = 0;
+    const wxParts = Array.from({ length: 90 }, () => ({ x: Math.random(), y: Math.random(), v: 0.4 + Math.random() * 0.8, p: Math.random() * 6.28, s: 0.6 + Math.random() * 0.9, c: Math.floor(Math.random() * 4) }));
+    const meteors: { x: number; y: number; vx: number; vy: number; life: number }[] = [];
+    const chooseWx = (wasRaining: boolean) => {
+      if (skyPref !== 'auto') { wxTarget = 'none'; return; }
+      let opts: Wx[];
+      if (raining) opts = ['none', 'wind', 'none'];
+      else if (wasRaining && (mood === 'day' || mood === 'sunset')) opts = ['rainbow', 'rainbow', 'rays', 'fog'];
+      else if (mood === 'night' || mood === 'aurora') opts = ['meteors', 'meteors', 'fog', 'snow', 'none'];
+      else if (mood === 'sunset') opts = ['leaves', 'petals', 'rays', 'wind', 'none'];
+      else opts = ['petals', 'leaves', 'rays', 'fog', 'snow', 'wind', 'none', 'none'];
+      wxTarget = pick(opts);
+    };
     const changeSky = () => {
       const nm = skyPref === 'auto' ? pick(MOODS.filter((m) => m !== mood)) : mood;
       const nr = nm !== 'aurora' && (skyPref === 'auto' ? Math.random() < 0.3 : !raining && Math.random() < 0.45);
-      if (nm === mood && nr === raining) return;
+      if (nm === mood && nr === raining) { if (Math.random() < 0.5) chooseWx(false); return; }
+      const was = raining;
       prevSky = skyLayer; mood = nm; raining = nr; skyFade = 0; bake();
+      chooseWx(was && !nr);
     };
     resize();
+    { const w0 = Math.random(); if (skyPref === 'auto' && w0 < 0.4) { chooseWx(false); wxKind = wxTarget; wxA = 1; } }
     const trailCol = () => ({ white: '#ffffff', rainbow: `hsl(${(t * 300) % 360} 100% 65%)`, fire: '#ff8a2a', electric: '#8affff', gold: '#ffd23a' } as Record<string, string>)[progress.get().cos.trail] ?? '#ffffff';
     let pendingPops = 0;
     let fireworksT = 0;
@@ -238,10 +258,19 @@ export function Title({ data, update, onPlay, onAlmanac, onArcade, onDaily, onCh
       },
       laser: () => { beam = { y: H * 0.1, life: 1.1 }; audio.play('laser'); audio.play('rail', 0.6); },
       saws: () => { const [tx, ty] = towerBase(4); sawRing = { x: tx, y: ty, r: 20, life: 1.2 }; audio.play('whoosh'); },
-      gold: () => {
-        for (const b of live()) b.gold = true;
-        for (let i = 0; i < 40; i++) ps.push({ x: Math.random() * W, y: -10, vx: (Math.random() - 0.5) * 60, vy: 120 + Math.random() * 160, life: 2, max: 2, c: '#ffd23a', s: 6, k: 3, rot: 0 });
-        audio.play('coin'); audio.play('upgrade');
+      rockets: () => {
+        const [tx, ty] = towerBase(5);
+        const targets = live().sort(() => Math.random() - 0.5).slice(0, 7);
+        audio.play('whoosh', 0.7);
+        targets.forEach((b, i) => setTimeout(() => {
+          if (b.dead) return;
+          const tx2 = b.x, ty2 = b.y;
+          bolts.push({ pts: [tx, ty - 10, tx2, ty2], life: 0.2, c: '#ffb36b', w: 3 });
+          for (let k = 0; k < 8; k++) ps.push({ x: tx + (tx2 - tx) * (k / 8), y: ty + (ty2 - ty) * (k / 8), vx: (Math.random() - 0.5) * 30, vy: (Math.random() - 0.5) * 30, life: 0.5, max: 0.5, c: k % 2 ? '#ffd9a0' : '#9a9aa8', s: 4 + Math.random() * 3, k: 1, rot: 0 });
+          explode(tx2, ty2, 46); shake = 4;
+          for (const o of live()) if (o !== b && Math.hypot(o.x - tx2, o.y - ty2) < 56) pop(o, false, false);
+          pop(b, false, false); audio.play('boom', 0.6);
+        }, 120 + i * 130));
       },
     };
 
@@ -408,6 +437,56 @@ export function Title({ data, update, onPlay, onAlmanac, onArcade, onDaily, onCh
         for (const d of drops) { d.y += d.v * dt; d.x -= d.v * 0.15 * dt; if (d.y > H) { d.y = -20; d.x = Math.random() * (W + 200); } x.moveTo(d.x, d.y); x.lineTo(d.x + 3, d.y - 14); }
         x.stroke();
       }
+      // extra weather: fade the old one out, then the new one in
+      if (wxKind !== wxTarget) { wxA -= dt / 1.4; if (wxA <= 0) { wxA = 0; wxKind = wxTarget; } } else if (wxKind !== 'none') wxA = Math.min(1, wxA + dt / 2.5);
+      if (wxKind !== 'none' && wxA > 0.01) {
+        const TAUW = Math.PI * 2;
+        x.save();
+        if (wxKind === 'snow') {
+          x.fillStyle = '#ffffff';
+          for (const q of wxParts) { const px = ((q.x + Math.sin(t * 0.4 + q.p) * 0.02) * W + t * 6 * q.v) % W, py = ((q.y * H + t * 28 * q.v) % (H + 20)) - 10; x.globalAlpha = 0.85 * wxA; x.beginPath(); x.arc(px < 0 ? px + W : px, py, 1.4 + q.s * 1.8, 0, TAUW); x.fill(); }
+        } else if (wxKind === 'fog') {
+          for (let i = 0; i < 5; i++) {
+            const fx0 = ((t * (8 + i * 3) + i * W * 0.37) % (W + 700)) - 350, fy0 = H * (0.55 + 0.09 * i);
+            const g = x.createRadialGradient(fx0, fy0, 10, fx0, fy0, 330); g.addColorStop(0, 'rgba(235,240,255,0.34)'); g.addColorStop(1, 'rgba(235,240,255,0)');
+            x.globalAlpha = wxA * 0.8; x.fillStyle = g; x.save(); x.translate(fx0, fy0); x.scale(1, 0.32); x.translate(-fx0, -fy0); x.fillRect(fx0 - 340, fy0 - 340, 680, 680); x.restore();
+          }
+        } else if (wxKind === 'leaves' || wxKind === 'petals') {
+          const cols = wxKind === 'leaves' ? ['#e8742a', '#d9482a', '#f0b232', '#b5622a'] : ['#ffc2dc', '#ffa6c9', '#fff0f6', '#ffd1e6'];
+          for (let i = 0; i < 38; i++) {
+            const q = wxParts[i], px = ((q.x * W + t * (40 + q.v * 40) + Math.sin(t + q.p) * 30) % (W + 60)) - 30, py = ((q.y * H + t * (30 + q.v * 26)) % (H + 40)) - 20;
+            x.globalAlpha = 0.9 * wxA; x.fillStyle = cols[q.c]; x.save(); x.translate(px, py); x.rotate(t * (1 + q.v) + q.p);
+            x.scale(1, 0.6 + 0.4 * Math.sin(t * 3 + q.p)); x.beginPath(); x.ellipse(0, 0, 5 * q.s + 2, wxKind === 'leaves' ? 3 * q.s + 1 : 2.4 * q.s + 1, 0, 0, TAUW); x.fill(); x.restore();
+          }
+        } else if (wxKind === 'rainbow') {
+          const rcx = W * 0.5, rcy = H * 0.9, rr = Math.min(W * 0.46, H * 0.85);
+          const bands = ['#ff4a4a', '#ff9a3a', '#ffe14a', '#5fe07a', '#4ab0ff', '#6a6aff', '#b06aff'];
+          for (let i = 0; i < bands.length; i++) { x.globalAlpha = 0.3 * wxA * (0.85 + 0.15 * Math.sin(t * 0.8)); x.strokeStyle = bands[i]; x.lineWidth = rr * 0.026; x.beginPath(); x.arc(rcx, rcy, rr - i * rr * 0.026, Math.PI * 1.08, Math.PI * 1.92); x.stroke(); }
+        } else if (wxKind === 'rays') {
+          const sx2 = W * 0.72, sy2 = H * 0.1; x.globalCompositeOperation = 'lighter';
+          for (let i = 0; i < 7; i++) {
+            const ang = 1.25 + i * 0.16 + Math.sin(t * 0.25 + i) * 0.03; x.globalAlpha = wxA * (0.07 + 0.05 * Math.sin(t * 0.6 + i * 1.7));
+            x.fillStyle = '#fff0b0'; x.beginPath(); x.moveTo(sx2, sy2); x.lineTo(sx2 + Math.cos(ang - 0.04) * H * 1.4, sy2 + Math.sin(ang - 0.04) * H * 1.4); x.lineTo(sx2 + Math.cos(ang + 0.04) * H * 1.4, sy2 + Math.sin(ang + 0.04) * H * 1.4); x.closePath(); x.fill();
+          }
+        } else if (wxKind === 'meteors') {
+          if (Math.random() < dt * 1.1 && meteors.length < 5) { const a = 0.45 + Math.random() * 0.25; meteors.push({ x: Math.random() * W * 0.9, y: Math.random() * H * 0.35, vx: Math.cos(a) * 700, vy: Math.sin(a) * 700, life: 0.9 }); }
+          x.lineCap = 'round';
+          for (const m of meteors) {
+            m.life -= dt; m.x += m.vx * dt; m.y += m.vy * dt;
+            const g = x.createLinearGradient(m.x, m.y, m.x - m.vx * 0.16, m.y - m.vy * 0.16); g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+            x.globalAlpha = Math.min(1, m.life * 2) * wxA; x.strokeStyle = g; x.lineWidth = 2.4; x.beginPath(); x.moveTo(m.x, m.y); x.lineTo(m.x - m.vx * 0.16, m.y - m.vy * 0.16); x.stroke();
+          }
+          for (let i = meteors.length - 1; i >= 0; i--) if (meteors[i].life <= 0) meteors.splice(i, 1);
+        } else if (wxKind === 'wind') {
+          x.strokeStyle = 'rgba(255,255,255,0.4)'; x.lineWidth = 1.6; x.lineCap = 'round';
+          for (let i = 0; i < 9; i++) {
+            const q = wxParts[i], k = ((t * (0.18 + q.v * 0.12) + q.x) % 1), gx = k * (W + 400) - 200, gy = H * (0.15 + 0.55 * q.y) + Math.sin(k * 9 + q.p) * 10;
+            x.globalAlpha = Math.sin(k * Math.PI) * 0.45 * wxA; x.beginPath(); x.moveTo(gx, gy); x.bezierCurveTo(gx + 40, gy - 8, gx + 80, gy + 8, gx + 130 * q.s, gy - 2); x.stroke();
+            x.beginPath(); x.arc(gx + 130 * q.s, gy - 6, 6, Math.PI * 0.5, Math.PI * 1.9); x.stroke();
+          }
+        }
+        x.restore();
+      }
       if (nightA > 0.02) {
         x.globalCompositeOperation = 'lighter';
         for (const f of flies) { const fx2 = (f.x + Math.sin(t * 0.7 + f.p) * 40) % W, fy = H * 0.55 + (f.y % (H * 0.4)) + Math.cos(t + f.p) * 20; x.globalAlpha = (0.5 + Math.sin(t * 3 + f.p) * 0.5) * nightA; x.drawImage(glow('#d8ff5a'), fx2 - 8, fy - 8, 16, 16); }
@@ -477,6 +556,7 @@ export function Title({ data, update, onPlay, onAlmanac, onArcade, onDaily, onCh
       }
       x.globalAlpha = 1;
       bolts = bolts.filter((bo) => bo.life > 0);
+      critters.update(dt, W, H); critters.draw(x, t, H, (1 - rainA * 0.85) * (1 - nightA * 0.45), (1 - nightA) * (1 - rainA));
       scurry.update(dt, W, H); scurry.draw(x, t);
       // swipe trail
       for (const tp of trail) tp.life -= dt;
@@ -648,7 +728,6 @@ export function Title({ data, update, onPlay, onAlmanac, onArcade, onDaily, onCh
 }
 
 function TrophyModal({ onClose, update }: { onClose: () => void; update: (f: (s: Save) => Save) => void }) {
-  const [resetting, setResetting] = useState(false);
   const p = progress.get();
   const got = ACHIEVEMENTS.filter((a) => p.ach[a.id]).length;
   const recent = ACHIEVEMENTS.filter((a) => p.ach[a.id]).sort((a, b) => p.ach[b.id] - p.ach[a.id]).slice(0, 12);
@@ -679,44 +758,7 @@ function TrophyModal({ onClose, update }: { onClose: () => void; update: (f: (s:
           ))}
         </div>
         <p className="muted tm-note">Showing your 12 most recent. The full list of every trophy, grouped by mode, is in Encyclopedia → Trophies.</p>
-        <button className="btn-reset" onClick={() => { audio.play('click'); setResetting(true); }}><Ai k="trash" />Reset Stats…</button>
-      </div>
-      {resetting && <ResetModal onClose={() => setResetting(false)} update={update} />}
-    </div>
-  );
-}
-
-function ResetModal({ onClose, update }: { onClose: () => void; update: (f: (s: Save) => Save) => void }) {
-  const opts: { id: ResetScope; name: string; desc: string }[] = [
-    { id: 'trophies', name: 'Trophies & lifetime stats', desc: 'Every trophy, pop counts, and unlocked styles' },
-    { id: 'arcade', name: 'Arcade scores', desc: 'High scores and play counts for every game and mode' },
-    { id: 'challenges', name: 'Challenges & daily', desc: 'Ladder stars, twists, weekly and perk run bests, streaks' },
-    { id: 'campaign', name: 'Campaign progress', desc: 'Map medals and win records' },
-    { id: 'details', name: 'Detailed gameplay stats', desc: 'Launches, play time, per-difficulty, per-map, per-challenge and arcade history' },
-  ];
-  const [sel, setSel] = useState<ResetScope[]>([]);
-  const [armed, setArmed] = useState(false);
-  const toggle = (id: ResetScope) => { setArmed(false); setSel((s) => s.includes(id) ? s.filter((x) => x !== id) : [...s, id]); };
-  const all = sel.length === opts.length;
-  const go = () => {
-    if (!sel.length) return;
-    if (!armed) { audio.play('buzz', 0.5); setArmed(true); return; }
-    progress.reset(all ? ['all'] : sel);
-    if (all || sel.includes('campaign')) update((s) => ({ ...s, medals: {}, waveSets: {} }));
-    audio.play('click'); onClose();
-  };
-  return (
-    <div className="modal-back" onClick={onClose}>
-      <div className="modal reset-modal" onClick={(e) => e.stopPropagation()}>
-        <div className="tm-head"><h2 className="ttl"><Ai k="danger" size={40} />Reset Stats</h2><button className="icon-btn" onClick={onClose} aria-label="Close">✕</button></div>
-        <p className="muted">Pick what to wipe. This can't be undone. Sound and music settings are kept.</p>
-        <div className="reset-opts">
-          {opts.map((o) => (
-            <label key={o.id} className={sel.includes(o.id) ? 'on' : ''}><input type="checkbox" checked={sel.includes(o.id)} onChange={() => toggle(o.id)} /><span><b>{o.name}</b><small>{o.desc}</small></span></label>
-          ))}
-          <button className="reset-all" onClick={() => { setArmed(false); setSel(all ? [] : opts.map((o) => o.id)); }}>{all ? 'Clear Selection' : 'Select Everything'}</button>
-        </div>
-        <button className={'btn-reset danger' + (armed ? ' armed' : '')} disabled={!sel.length} onClick={go}>{armed ? 'Tap Again to Erase for Good' : 'Reset Selected'}</button>
+        <div className="st-foot"><ResetStatsBtn label="Reset All Trophies" onConfirm={() => progress.reset(['trophies'])} /><small>Clears every trophy, your lifetime counters (pops, plays, wins) and unlocked styles. High scores, medals, challenge stars and the Stats pages are kept.</small></div>
       </div>
     </div>
   );

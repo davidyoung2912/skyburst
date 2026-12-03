@@ -566,7 +566,7 @@ export function MapEditor({ mapId, theme: themeIn, onBack, onTest }: Props) {
           <ul className="ed-issues">
             {pmsg && <li className="ok pretty-note">{pmsg}</li>}
             {note && !errs.some((i) => i.text === note) && <li className="err note"><b>Could not do that</b>{note}</li>}
-            {!spec.lanes.length && <li className="ok">Start by drawing a track with your finger across the board.</li>}
+            {!spec.lanes.length && <li className="ok">Start by dragging out a track across the board.</li>}
             {spec.lanes.length > 0 && errs.map((i, k) => <li key={'e' + k} className={'err' + (i.at ? ' go' : '')} onClick={() => i.at && showAt(i.at)}><b>Problem {errs.length > 1 ? k + 1 : ''}</b>{i.text}{i.fix && <span className="fix"><em>How to fix:</em> {i.fix}</span>}</li>)}
             {warns.map((i, k) => <li key={'w' + k} className={'warn' + (i.at ? ' go' : '')} onClick={() => i.at && showAt(i.at)}>{i.text}{i.fix && <span className="fix"><em>Tip:</em> {i.fix}</span>}</li>)}
             {!errs.length && !warns.length && spec.lanes.length > 0 && <li className="ok">Looks good. Test it, then save.</li>}

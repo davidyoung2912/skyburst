@@ -1,7 +1,6 @@
 import { useRowSnap } from '../ui/MapSelect';
 import { COUNT_READY, CountdownToast, StartCountdown } from './countdown';
 import { gstats, fmtDur, fmtClock } from '../ui/gamestats';
-import { ResetGameButton } from '../ui/ResetGame';
 import { IntelPanel } from '../ui/IntelPanel';
 import { arcadeIntel } from './intel';
 import { Finale } from '../ui/Celebrate';
@@ -9,6 +8,7 @@ import { RunStatsModal, RunData } from '../ui/RunStatsModal';
 import { Chart } from '../ui/icons';
 import { CardStats } from '../ui/CardStats';
 import { InstStatsModal, StatScope } from '../ui/InstStatsModal';
+import { ArcadeStatsModal } from '../ui/ArcadeStatsModal';
 import { AmbientBg } from '../ui/AmbientBg';
 import { tips } from '../ui/tips';
 import { useScreenTips, useTipWhen } from '../ui/useTips';
@@ -17,7 +17,7 @@ import { JumpChips } from '../ui/JumpChips';
 import React, { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { audio } from '../game/audio';
-import { balloonIcon } from '../game/sprites';
+import { BalloonLane } from '../ui/CardAnim';
 import { Back, Clock, Close, Help, Pause, Play, Star } from '../ui/icons';
 import { progress } from '../ui/progress';
 import { ArcadeGame, arcadeOverlay, Fx, Hud } from './engine';
@@ -28,6 +28,7 @@ export function ArcadeScreen({ onBack }: { onBack: () => void }) {
   const [picker, setPicker] = useState<string | null>(null);
   const [runKey, setRunKey] = useState(0);
   const [statScope, setStatScope] = useState<StatScope | null>(null);
+  const [arcStats, setArcStats] = useState(false);
   const [, force] = useState(0);
   useEffect(() => progress.on(() => force((n) => n + 1)), []);
   const best = progress.get().best;
@@ -73,7 +74,7 @@ export function ArcadeScreen({ onBack }: { onBack: () => void }) {
       <header className="maps-head">
         <button className="icon-btn" onClick={onBack} aria-label="Back"><Back /></button>
         <Ai k="tArcade" size={44} />
-        <div><h1>Arcade</h1><p>{ARCADE_GAMES.length} games · every pop counts toward your trophies</p></div>
+        <div><h1>Arcade</h1><div className="arc-subrow"><p>{ARCADE_GAMES.length} games · every pop counts toward your trophies</p><button className="btn btn-ghost arc-stats-btn" onClick={() => { audio.play('click'); setArcStats(true); }}><Ai k="chart" size={18} />Stats</button></div></div>
       </header>
       <JumpChips on={sect} onPick={jump} items={LEVELS.map((L) => ({ id: L.id, label: L.name, meta: `${ARCADE_GAMES.filter((g) => g.level === L.id).length} games` }))} />
       {showTop && <button className="to-top" aria-label="Back to top" onClick={() => bodyRef.current?.scrollTo({ top: 0, behavior: 'smooth' })}>↑ Top</button>}
@@ -89,7 +90,7 @@ export function ArcadeScreen({ onBack }: { onBack: () => void }) {
               audio.init(); audio.play('click');
               if (g.modes.length > 1) setPicker(g.id); else { audio.play('go'); setPlaying({ id: g.id, mode: g.modes[0].id }); }
             }}>
-              <span className="ac-icon"><img src={balloonIcon(g.icon, 72)} alt="" /></span>
+              <BalloonLane id={g.icon} className="ac-lane" fit string />
               <span className="ac-text">
                 <b>{g.name}</b>
                 <small>{g.desc}</small>
@@ -104,12 +105,13 @@ export function ArcadeScreen({ onBack }: { onBack: () => void }) {
           </section>
         ))}
       </div>
-      {statScope && <InstStatsModal scope={statScope} onClose={() => setStatScope(null)} />}
+      {arcStats && <ArcadeStatsModal onClose={() => setArcStats(false)} />}
       {pg && (
         <div className="modal-back" onClick={() => setPicker(null)}>
           <div className="modal mode-modal" onClick={(e) => e.stopPropagation()}>
-            <button className="icon-btn modal-x" onClick={() => setPicker(null)} aria-label="Close"><Close size={16} /></button>
-            <div className="mm-head"><img src={balloonIcon(pg.icon, 72)} alt="" /><div><h2>{pg.name}</h2><p className="muted">{pg.desc}</p></div></div>
+            <button className="icon-btn modal-x" onClick={() => setPicker(null)} aria-label="Back to arcade"><Back size={18} /></button>
+            <div className="mm-head"><BalloonLane id={pg.icon} className="mm-lane" fit string /><div><h2>{pg.name}</h2><p className="muted">{pg.desc}</p></div></div>
+            <button className="btn btn-ghost mm-stats-btn" onClick={() => { audio.play('click'); setStatScope({ kind: 'arcade', id: pg.id }); }}><Ai k="chart" size={18} />Game Stats</button>
             <div className="mm-list">
               {pg.modes.map((m) => {
                 const bv = best[bestKey(pg.id, m.id)];
@@ -125,6 +127,7 @@ export function ArcadeScreen({ onBack }: { onBack: () => void }) {
           </div>
         </div>
       )}
+      {statScope && <div className="dm-stats-layer"><InstStatsModal scope={statScope} onClose={() => setStatScope(null)} /></div>}
     </div>
   );
 }
@@ -198,7 +201,7 @@ function ArcadePlay({ id, mode, onQuit, onAgain }: { id: string; mode: string; o
     resize();
     game.init({ W, H, fx, popped: (n = 1) => { pending += n; runPops += n; } });
     const ro = new ResizeObserver(resize); ro.observe(cv);
-    let started = false, finished = false;
+    let started = false, finished = false, startedAt = 0;
     const cdown = new StartCountdown();
     const toLocal = (e: PointerEvent): [number, number] => {
       if (matchMedia('(orientation: portrait)').matches) return [e.clientY, window.innerWidth - e.clientX - (hudEl ? hudEl.offsetHeight : 0)];
@@ -221,7 +224,7 @@ function ArcadePlay({ id, mode, onQuit, onAgain }: { id: string; mode: string; o
         t += dt;
         if (started && !finished && t >= nextSample) { series.push(game.score); nextSample += 1; }
         if (!started) {
-          if (!holdRef.current) { cdown.update(dt, setCount); started = cdown.started; }
+          if (!holdRef.current) { cdown.update(dt, setCount); started = cdown.started; if (started) startedAt = performance.now(); }
         } else if (!finished) {
           game.update(dt, t);
           if (game.over) {
@@ -252,6 +255,7 @@ function ArcadePlay({ id, mode, onQuit, onAgain }: { id: string; mode: string; o
     raf = requestAnimationFrame(loop);
     return () => {
       cancelAnimationFrame(raf); ro.disconnect(); hro.disconnect();
+      if (started && !finished && performance.now() - startedAt > 1500) gstats.arcadeAbandon(id, mode, Math.round(performance.now() - startedAt), runPops);
       if (pending) progress.track('pops', pending);
       cv.removeEventListener('pointerdown', pd);
       window.removeEventListener('pointermove', pm);
@@ -273,11 +277,11 @@ function ArcadePlay({ id, mode, onQuit, onAgain }: { id: string; mode: string; o
       <canvas ref={cvRef} />
       <div className="ap-hud" ref={hudRef}>
         <span className="ap-l">{hud.left}</span>
-        <span className="ap-c"><b>{meta.name}</b>{hud.center && hud.center !== meta.name && <small>{hud.center}</small>}</span>
+        <span className="ap-c"><BalloonLane id={meta.icon} className="ap-lane" fit string crop maxS={38} /><b>{meta.name}</b>{hud.center && hud.center !== meta.name && <small>{hud.center}</small>}</span>
         <span className={'ap-r' + (meter ? ' ph-' + meter.ph : '')}>{hud.right}</span>
         <div className="ap-tools">
           <div className="hud-stat run-timer" title="Time in this game"><Clock size={16} />{fmtClock(playSec)}</div>
-          <button className="icon-btn help-btn" onClick={() => { audio.play('click'); setIntelPrev(paused); setPaused(true); setIntel(true); }} aria-label="Field guide" title="What is on screen?"><Help size={20} /></button>
+          <button className="icon-btn help-btn" onClick={() => { audio.play('click'); tips.replay('r:a:' + id, true); }} aria-label="Rules" title="Rules"><Help size={20} /></button>
           <button className="icon-btn" onClick={() => { audio.play('click'); setPaused(true); }} aria-label="Pause"><Pause size={18} /></button>
         </div>
         {meter && <div className={'ap-meter ph-' + meter.ph} role="progressbar" aria-label={meter.isT ? 'Time remaining' : 'Tries remaining'} aria-valuenow={Math.round(meter.f * 100)} aria-valuemin={0} aria-valuemax={100}><b style={{ width: `${meter.f * 100}%` }} /></div>}
@@ -293,7 +297,6 @@ function ArcadePlay({ id, mode, onQuit, onAgain }: { id: string; mode: string; o
               <button className="btn btn-play" onClick={() => setPaused(false)}><Play size={20} /> Resume</button>
               <button className="btn btn-ghost" onClick={onAgain}><Ai k="retry" />Restart</button>
               <button className="btn btn-ghost" onClick={onQuit}><Ai k="exit" />Back to Arcade</button>
-              <ResetGameButton />
             </div>
           </div>
         </div>

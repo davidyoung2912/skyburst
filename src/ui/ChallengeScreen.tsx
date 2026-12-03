@@ -1,5 +1,6 @@
 import { CardStats } from './CardStats';
 import { InstStatsModal, StatScope } from './InstStatsModal';
+import { ChallengeStatsModal } from './ChallengeStatsModal';
 import { RegenMaps } from './RegenMaps';
 import type { Save } from './store';
 import { AmbientBg } from './AmbientBg';
@@ -34,6 +35,7 @@ export function ChallengeScreen({ onBack, onStart, data, update }: Props) {
   const [shared, setShared] = useState(false);
   const [tab, setTab] = useState<'ladder' | 'weekly' | 'run' | 'share'>('ladder');
   const [statScope, setStatScope] = useState<StatScope | null>(null);
+  const [chalStats, setChalStats] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   useRowSnap(listRef, tab);
   const [pick, setPickRaw] = useState<ChallengeDef | null>(null);
@@ -82,11 +84,11 @@ export function ChallengeScreen({ onBack, onStart, data, update }: Props) {
   return (
     <div className="chal-screen amb-host">
       <AmbientBg kind="chal" />
-      {statScope && <InstStatsModal scope={statScope} onClose={() => setStatScope(null)} />}
+      {chalStats && <ChallengeStatsModal onClose={() => setChalStats(false)} />}
       <header className="maps-head">
         <button className="icon-btn" onClick={onBack} aria-label="Back"><Back /></button>
         <Ai k="tChal" size={44} />
-        <div><h1>Challenges</h1><p>{progress.totalStars()} / {total} ★ earned</p></div>
+        <div><h1>Challenges</h1><div className="arc-subrow"><p>{progress.totalStars()} / {total} ★ earned</p><button className="btn btn-ghost arc-stats-btn" onClick={() => { audio.play('click'); setChalStats(true); }}><Ai k="chart" size={18} />Stats</button></div></div>
         <RegenMaps data={data} update={update} />
       </header>
       <nav className="chal-tabs">
@@ -166,9 +168,10 @@ export function ChallengeScreen({ onBack, onStart, data, update }: Props) {
       {pick && (
         <div className="modal-back" onClick={() => setPick(null)}>
           <div className="modal chal-modal" onClick={(e) => e.stopPropagation()}>
-            <button className="icon-btn x" onClick={() => setPick(null)} aria-label="Close"><Close size={16} /></button>
+            <button className="icon-btn modal-x" onClick={() => setPick(null)} aria-label="Back to challenges"><Back size={18} /></button>
             <h2>{pick.name}</h2>
             <p className="muted">{pick.desc}</p>
+            <button className="btn btn-ghost chal-stats-btn" onClick={() => { audio.play('click'); setStatScope({ kind: 'chal', id: pick.id }); }}><Ai k="chart" size={18} />Challenge Stats</button>
             <div className="chal-chips big">{modChips(applyTwists(pick.mods, tw)).map((x) => <i key={x}>{x}</i>)}<i><DiffIcon id={pick.diff} size={18} />{diffName(pick.diff)}</i></div>
             <div className="twists">
               <small>Optional twists · win with one for a ◆</small>
@@ -182,6 +185,7 @@ export function ChallengeScreen({ onBack, onStart, data, update }: Props) {
           </div>
         </div>
       )}
+      {statScope && <div className="dm-stats-layer"><InstStatsModal scope={statScope} onClose={() => setStatScope(null)} /></div>}
     </div>
   );
 }

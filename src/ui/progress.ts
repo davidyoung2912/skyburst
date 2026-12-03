@@ -7,7 +7,7 @@ import { TROPHIES, Tier } from './trophies';
 const KEY = 'skyburst-progress-v1';
 
 export type StatId = string;
-export type GameId = 'rush' | 'slicer' | 'towerpop' | 'siege' | 'match' | 'darts' | 'pump' | 'memory' | 'breakout' | 'dash' | 'orbit' | 'serpent' | 'beat' | 'chain' | 'whack' | 'sorter' | 'emp' | 'mirage' | 'raid' | 'vault' | 'heist' | 'roulette' | 'lockpick';
+export type GameId = 'rush' | 'slicer' | 'towerpop' | 'siege' | 'match' | 'darts' | 'pump' | 'memory' | 'breakout' | 'dash' | 'orbit' | 'serpent' | 'beat' | 'chain' | 'whack' | 'sorter' | 'emp' | 'mirage' | 'raid' | 'vault' | 'heist' | 'roulette' | 'lockpick' | 'juggle' | 'mirror';
 
 export interface Progress {
   stats: Record<StatId, number>;

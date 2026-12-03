@@ -1,4 +1,5 @@
 import { TipHost } from './ui/TipHost';
+import { ScrollHints } from './ui/ScrollHints';
 import { gstats } from './ui/gamestats';
 import React, { useCallback, useState } from 'react';
 import { audio } from './game/audio';
@@ -65,7 +66,7 @@ export default function App() {
       <div className="screen" key={screen.id}>
       {screen.id === 'title' && <Title data={data} update={update} onPlay={() => go({ id: 'maps' })} onAlmanac={() => go({ id: 'almanac' })} onGuide={() => go({ id: 'guide' })} onPractice={() => go({ id: 'game', map: 0, diff: 'easy', key: Date.now(), len: 'quick', practice: true, from: screen })} onStory={() => go({ id: 'story' })} onTd={() => go({ id: 'td' })} onHistory={() => go({ id: 'history' })} onArcade={() => go({ id: 'arcade' })} onChallenge={() => go({ id: 'challenges' })}
         onDaily={(wild?: string) => { const d = dailyChallenge(); go({ id: 'game', map: d.map, diff: d.diff, key: Date.now(), daily: d.date, waveSet: d.waveSet, wild }); }} />}
-      {screen.id === 'story' && <StoryScreen data={data} focus={screen.ch} onBack={() => go({ id: 'title' })} onStart={(map, diff) => go({ id: 'game', map, diff, key: Date.now(), story: true })} />}
+      {screen.id === 'story' && <StoryScreen data={data} update={update} focus={screen.ch} onBack={() => go({ id: 'title' })} onStart={(map, diff) => go({ id: 'game', map, diff, key: Date.now(), story: true })} />}
       {screen.id === 'challenges' && <ChallengeScreen data={data} update={update} onBack={() => go({ id: 'title' })} onStart={(map, diff, waveSet, chal) => go({ id: 'game', map, diff, key: Date.now(), waveSet, chal })} />}
       {(screen.id === 'guide' || screen.id === 'td' || screen.id === 'history') && <InfoScreen onPractice={() => go({ id: 'game', map: 0, diff: 'easy', key: Date.now(), len: 'quick', practice: true, from: screen })} onGo={(d) => go({ id: d } as any)} kind={screen.id} focus={screen.id === 'guide' ? screen.focus : undefined} onBack={() => go({ id: 'title' })} />}
       {screen.id === 'arcade' && <ArcadeScreen onBack={() => go({ id: 'title' })} />}
@@ -97,6 +98,7 @@ export default function App() {
       </div>
       <Toasts />
       <TipHost />
+      <ScrollHints />
     </div>
   );
 }

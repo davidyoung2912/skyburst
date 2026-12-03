@@ -430,6 +430,8 @@ const ARC: ArcRow[] = [
   { id: 'heist', silverId: 'heist', steps: [150, 450, 1000, 2000], unit: 'points', names: ['Foot Patrol', 'Hot Pursuit', 'Getaway Car Denied', 'Cops and Robbers: Cops Win'] },
   { id: 'lockpick', silverId: 'lockpick', steps: [100, 300, 700, 1400], unit: 'points', names: ['Padlock Enthusiast', 'Locksmith Apprentice', 'Unpickable', 'Houdini Takes Notes'] },
   { id: 'sorter', silverId: 'sorter', steps: [15, 40, 80, 150], unit: 'balloons', names: ['Sorted Socks Only', 'Sorting Hat', 'Marie Kondo Would Weep', 'OCD? More Like OCD-Win'] },
+  { id: 'juggle', silverId: 'juggle', steps: [40, 120, 300, 600], unit: 'points', names: ['Hacky Sack Hobbyist', 'Never Touches the Ground', 'Circus Act', 'Gravity Files a Complaint'] },
+  { id: 'mirror', silverId: 'mirror', steps: [30, 80, 160, 280], unit: 'points', names: ['Seeing Double', 'Twin Peaks', 'Both Hands, Both Brains', 'Reflections Never Miss'] },
 ];
 const TIER_SEQ: Tier[] = ['bronze', 'silver', 'gold', 'platinum'];
 ARC.forEach((r) => {

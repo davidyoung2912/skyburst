@@ -3,6 +3,7 @@ import { BalloonMatch, DartAlley, MemoryPops, PopRush, PumpIt, SkyshipSiege, Sky
 import { EmpDefense, MirageHunt } from './games3';
 import { RaiderRush, VaultGuard } from './games4';
 import { HeistChase, LockpickDefense, LootRoulette } from './games5';
+import { KeepyUppy, MirrorMatch } from './games6';
 import { BeatPop, Breakout, ChainReaction, DartDash, OrbitDefense, SkySerpent, SkySorter, WhackAPop } from './games2';
 
 export interface Mode { id: string; name: string; desc: string; }
@@ -57,6 +58,10 @@ export const ARCADE_GAMES: ArcadeEntry[] = [
   { level: 'hard', id: 'lockpick', name: 'Lockpick Defense', tag: 'Defense', icon: 'hoarder', desc: 'Stop raiders picking the locks on five lanes.', make: (m) => new LockpickDefense(m),
     modes: [M('classic', 'Classic', 'Five lanes · survive the waves'), M('rush', 'Rush', 'Faster raiders'), M('bank', 'Bank', 'Seven lanes · bigger wallet'), M('zen', 'Zen', '90s · slower lockpicking, score what is left')] },
   { level: 'expert', id: 'sorter', name: 'Sky Sorter', tag: 'Hard', icon: 'glass', desc: 'Fling balloons into matching gates. Gates change!', make: (m) => new SkySorter(m), modes: [M('classic', 'Classic', '3 lives'), M('calm', 'Calm', '5 lives · slower rise'), M('rapid', 'Rapid', '2 lives · quick rise, gates change often')] },
+  { level: 'expert', id: 'juggle', name: 'Keepy Uppy', tag: 'Juggle', icon: 'pink', desc: 'Bop balloons back up before any of them land.', make: (m) => new KeepyUppy(m),
+    modes: [M('classic', 'Classic', '3 lives · a new balloon every 13s'), M('calm', 'Calm', '5 lives · slower fall, fewer balloons'), M('frenzy', 'Frenzy', '2 lives · heavy fall, balloons keep coming')] },
+  { level: 'expert', id: 'mirror', name: 'Mirror Match', tag: 'Coordination', icon: 'lead', desc: 'Aim two linked crosshairs at once. Skip the Lead.', make: (m) => new MirrorMatch(m),
+    modes: [M('classic', 'Classic', '5 lives · the twin mirrors you through the centre'), M('side', 'Side by Side', '5 lives · the twin mirrors left to right only'), M('calm', 'Calm', '8 lives · slower balloons'), M('insane', 'Insane', '2 lives · fast balloons')] },
 ];
 
 export const bestKey = (g: string, mode: string) => {

@@ -31,6 +31,8 @@ export function arcadeIntel(id: string, mode: string): IntelData {
     case 'raid': return b(['lead']);
     case 'vault': return b(['lead']);
     case 'sorter': return b(['red', 'blue', 'green', 'yellow', 'glass', 'zebra']);
+    case 'juggle': return b([...B5, 'lead']);
+    case 'mirror': return b([...B5, 'lead']);
     default: return b(B5);
   }
 }

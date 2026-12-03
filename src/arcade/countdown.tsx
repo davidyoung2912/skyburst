@@ -3,7 +3,7 @@ import { audio } from '../game/audio';
 
 /** The one start-of-game countdown every arcade game uses (full games and between-round bonus games). */
 export const COUNT_FROM = 3;
-export const COUNT_STEP = 1.05;
+export const COUNT_STEP = 0.84;   // seconds per number (3, 2, 1): 20% faster than the original 1.05
 /** The "Get Ready!" phase before the numbers: n === COUNT_READY, held this long, then 3, 2, 1. */
 export const COUNT_READY = COUNT_FROM + 1;
 export const READY_HOLD = 1.7;

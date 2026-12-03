@@ -1726,8 +1726,8 @@ h2{letter-spacing:.02em}
 .jump-chips button small{font-size:11px;opacity:.8;white-space:nowrap}
 .jump-chips button.on{background:rgba(255,176,46,.18);border-color:#ffb02e;color:#ffe2a8}
 .chal-sect-title{display:flex;align-items:baseline;gap:10px;flex:none;animation:sectIn .35s ease both}
-.chal-sect-title h2{margin:0;font-weight:800;font-size:clamp(18px,3.4cqh,24px);color:#ffd23a;letter-spacing:.01em}
-.chal-sect-title p{margin:0;font-size:12.5px;color:var(--mut,#aab)}
+.chal-sect-title h2{margin:0;font-weight:400;font-size:clamp(18px,3.4cqh,24px);color:#ffd23a;letter-spacing:.01em}
+.chal-sect-title p{margin:0;font-size:14.5px;color:var(--mut,#aab)}
 @keyframes sectIn{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
 .chal-pad{pointer-events:none}
 .app.calm .chal-sect-title{animation:none}
@@ -3543,3 +3543,122 @@ html, body, * { scrollbar-width: none !important; -ms-overflow-style: none !impo
 /* tab rows: a little tighter side to side (still room for the hover grow) */
 .alm-tabs{gap:9px}
 .jump-chips{gap:9px}
+
+/* "more below / above" hints */
+.sh-arrow{position:absolute;z-index:9500;pointer-events:none;width:24px;height:14.4px;margin-left:-12px;filter:drop-shadow(0 2px 2px rgba(0,0,0,.55)) drop-shadow(0 0 6px rgba(255,216,74,.5));animation:shDown 1.1s ease-in-out infinite}
+.sh-arrow svg{display:block}
+.sh-up{margin-top:0;animation-name:shUp}
+.sh-down{margin-top:-14.4px}
+@keyframes shDown{0%,100%{transform:translateY(-3.2px);opacity:.75}50%{transform:translateY(2.4px);opacity:1}}
+@keyframes shUp{0%,100%{transform:translateY(3.2px);opacity:.75}50%{transform:translateY(-2.4px);opacity:1}}
+@media (prefers-reduced-motion:reduce){.sh-arrow{animation:none}}
+
+/* stats pages: section jump chips under the hero */
+.st-nav{margin:10px -6px 0;padding:6px 6px 4px;gap:8px;justify-content:flex-start;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}
+.st-nav::-webkit-scrollbar{display:none}
+.st-nav .chip{flex:0 0 auto;font-size:12px;padding:5px 11px;white-space:nowrap}
+.stats-modal .st-scroll{scroll-behavior:auto}
+.st-nav{flex-wrap:wrap!important;overflow:visible!important;justify-content:center!important;row-gap:8px;margin:10px 0 0}
+.st-nav .chip{display:inline-flex!important;flex-direction:row!important;align-items:center;gap:5px;white-space:nowrap!important;flex:0 0 auto}
+.st-nav{column-gap:6px!important;row-gap:6px!important}
+.st-nav .chip{font-size:11px!important;padding:4px 9px!important;min-height:0!important;gap:4px}
+.st-nav .chip span{font-size:12px}
+
+/* stats hero: tighter vertical rhythm */
+.stats-modal .st-hero{padding:14px 18px 8px}
+.stats-modal .st-hero h2{font-size:28px;line-height:1.05}
+.stats-modal .st-hero p{margin:2px 0 8px;font-size:12px}
+.stats-modal .st-legend{display:block;margin-top:4px;font-size:10px;line-height:1.2}
+.stats-modal .st-nav{margin:4px 0 0!important;padding:2px 0 0!important;row-gap:4px!important}
+.stats-modal .st-nav .chip{padding:3px 9px!important;line-height:1.15}
+
+/* Arcade header: Stats button to the right of the subtitle */
+.arc-subrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.arc-subrow p{margin:0}
+.arc-stats-btn{display:inline-flex;align-items:center;gap:6px;padding:5px 14px;font-size:14px;min-height:0}
+.maps-head > div:has(.arc-subrow){flex:1;min-width:0}
+.arc-subrow{flex-wrap:nowrap}
+.arc-subrow p{min-width:0}
+.arc-stats-btn{flex:0 0 auto;white-space:nowrap}
+@media (min-width:700px){.arc-subrow p{flex:0 0 auto;max-width:none!important;white-space:nowrap}}
+.dm-left .dm-stats-btn{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;margin-top:auto;padding:6px 14px;font-size:14px;min-height:0}
+.dm-stats-layer{display:contents}
+.dm-stats-layer .modal-back{z-index:470}
+.chal-modal .chal-stats-btn{display:inline-flex;align-items:center;gap:6px;margin:2px 0 8px;padding:5px 14px;font-size:14px;min-height:0}
+
+.mode-modal .mm-stats-btn{display:inline-flex;align-items:center;gap:6px;margin:0 0 10px;padding:5px 14px;font-size:14px;min-height:0}
+
+/* arcade: the balloon lane (as in the encyclopedia) replaces the boxed icon, the details icon and the play-screen icon */
+.arcade-card .ac-lane{width:72px;min-height:96px;margin:-10px 0 -10px -10px;align-self:stretch}
+.mode-modal .mm-head{align-items:stretch;min-height:96px}
+.mode-modal .mm-head .mm-lane{width:76px;min-height:0;margin:0}
+.ap-c{position:relative}
+.ap-c .ap-lane{position:absolute;left:0;top:50%;transform:translate(calc(-100% - 6px),-50%);width:52px;height:var(--hudBand,58px);min-height:0;margin:0}
+/* long rule chips (e.g. a list of allowed towers) wrap inside a rounded rectangle instead of overflowing a pill */
+.chal-chips i{border-radius:12px;max-width:100%;line-height:1.3;text-align:left}
+/* section headings on Arcade and Challenges match the tower defense (encyclopedia) pages */
+.arcade-sec h3{font-size:22px;font-weight:400;letter-spacing:normal;text-shadow:none}
+.arcade-sec h3 small{font-family:Nunito,system-ui,sans-serif;font-size:13px;font-weight:400;color:var(--mut);margin-left:6px}
+.chal-sect-title{align-items:baseline;gap:6px}
+.chal-sect-title h2{font-family:'Lilita One',Nunito,system-ui,sans-serif;font-size:22px;font-weight:400;letter-spacing:normal;margin:0}
+.chal-sect-title p{font-family:Nunito,system-ui,sans-serif;font-size:13px;font-weight:400;color:var(--mut)}
+.ap-c b{font-size:clamp(23px,5.2cqh,28px)}
+
+/* balloon drawer health bar: labelled, a little lower, colour follows the level (green > yellow > red) */
+.bal-hp-row{display:flex;align-items:center;gap:8px;margin-top:12px}
+.bal-hp-row span{font-family:'Lilita One',Nunito,system-ui,sans-serif;font-size:14px;letter-spacing:.04em;color:#cfd6f5}
+.bal-hp-row .bal-hp{flex:1}
+.bal-hp i{background-image:none}
+
+/* Arcade, Challenges and Story cards share one draw behaviour: mostly solid by default, a little more solid on hover */
+.arcade-card,.chal-card{background-image:linear-gradient(135deg,rgba(255,255,255,.12),rgba(255,255,255,.04));background-color:rgba(16,22,52,.8);transition:transform .25s cubic-bezier(.3,1.7,.5,1),border-color .2s,background-color .2s}
+.story-card{background:linear-gradient(135deg,color-mix(in srgb,var(--g2,#22305a) 80%,transparent),color-mix(in srgb,var(--g1,#16204a) 80%,transparent));transition:transform .25s cubic-bezier(.3,1.7,.5,1),border-color .2s,filter .2s}
+.story-card.villain{background:linear-gradient(135deg,rgba(90,26,42,.8),rgba(42,16,48,.8)) !important}
+@media (hover:hover){
+  .arcade-card:hover,.chal-card:hover{background-color:rgba(16,22,52,.95)}
+  .story-card:not(.locked):hover{background:linear-gradient(135deg,color-mix(in srgb,var(--g2,#22305a) 96%,transparent),color-mix(in srgb,var(--g1,#16204a) 96%,transparent))}
+  .story-card.villain:hover{background:linear-gradient(135deg,rgba(90,26,42,.96),rgba(42,16,48,.96)) !important}
+}
+
+/* Encyclopedia cards: less transparent, same behaviour as the other card pages */
+.alm-tower,.alm-balloon,.alm-event,.alm-feat{background-image:linear-gradient(135deg,rgba(255,255,255,.12),rgba(255,255,255,.04));background-color:rgba(16,22,52,.8);transition:background-color .2s}
+@media (hover:hover){.alm-tower:hover,.alm-balloon:hover,.alm-event:hover{background-color:rgba(16,22,52,.95)}}
+
+/* How to Play cards: less transparent */
+.guide-sec,.nu-card{background-image:linear-gradient(135deg,rgba(255,255,255,.1),rgba(255,255,255,.03));background-color:rgba(16,22,52,.8)}
+.nu-step{background:rgba(255,255,255,.09)}
+.nu-step.on{background:rgba(70,230,120,.2)}
+
+/* Story chapter pages wear the chapter's card colours */
+.story-chapter .story-intro,.story-chapter .story-lore,.story-chapter .story-beats li{background:linear-gradient(135deg,color-mix(in srgb,var(--g2,#22305a) 62%,rgba(8,12,28,.9)),color-mix(in srgb,var(--g1,#16204a) 62%,rgba(8,12,28,.9)));border:2px solid color-mix(in srgb,var(--tc,#fff) 55%,transparent);text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.story-chapter .story-beats li.now{border-color:var(--tc,#ffd23a);box-shadow:0 0 0 2px var(--tc,#ffd23a)}
+.story-chapter .story-intro small,.story-chapter .story-lore summary{color:var(--tc,#ffd23a);filter:brightness(1.35);text-shadow:0 1px 2px rgba(0,0,0,.7)}
+.story-chapter .story-beats .sb-num{background:color-mix(in srgb,var(--tc,#fff) 35%,rgba(0,0,0,.3))}
+.story-chapter .story-beats li.done .sb-num{background:var(--tc,#ffd23a);color:#111}
+.story-chapter .story-outro{background:color-mix(in srgb,var(--g1,#16204a) 82%,transparent);border-color:var(--tc,#ffd23a)}
+.story-hd{flex:1}
+.story-unlock{margin-left:auto;flex:none;color:#f1f5ff;text-shadow:0 1px 2px rgba(0,0,0,.85);background:rgba(8,14,32,.58);border-radius:999px;padding:3px 12px;min-height:36px}
+
+/* map details now sit over the ghosted map list like the other detail pages */
+.modal-back.dm-back{background:rgba(7,10,26,.78);animation:none}
+.chal-modal .modal-x{position:absolute;top:8px;right:8px}
+
+/* story cards: darken light chapter colours so the white text reads */
+.story-card{background:linear-gradient(135deg,color-mix(in srgb,var(--g2,#22305a) 58%,rgba(8,12,28,.92)),color-mix(in srgb,var(--g1,#16204a) 58%,rgba(8,12,28,.92)))}
+.story-card .story-meta b,.story-card .story-meta small{text-shadow:0 1px 2px rgba(0,0,0,.7)}
+@media (hover:hover){.story-card:not(.locked):hover{background:linear-gradient(135deg,color-mix(in srgb,var(--g2,#22305a) 70%,rgba(8,12,28,.96)),color-mix(in srgb,var(--g1,#16204a) 70%,rgba(8,12,28,.96)))}}
+/* lighter weight for the "Meet the hero" line */
+.story-chapter .story-lore summary{font-family:'Nunito',sans-serif;font-weight:700;font-size:15px;filter:none;text-shadow:none;color:#ffe27a}
+.story-chapter .story-intro small{font-weight:700;filter:none;text-shadow:none;color:#ffe27a}
+
+/* story mission briefing: same look as the map details modal */
+.modal.story-brief{position:relative;text-align:left;max-height:92%;overflow:auto;padding-top:18px}
+.story-brief .sb-title{margin:0 44px 2px 0;text-align:left;font-size:clamp(22px,4cqh,28px)}
+.story-brief .dm-meta{display:block;color:var(--mut);font-size:13px;margin-bottom:8px}
+.story-brief p{margin:6px 0;line-height:1.4}
+.story-brief .dm-hint{margin:10px 0 0;font-weight:800}
+.story-brief .dm-hint span{font-weight:400;color:var(--mut);font-size:12.5px}
+.story-brief .diff-list{margin-top:8px}
+.story-brief .diff-btn{width:100%;padding:8px 14px}
+.story-brief .diff-name{font-size:19px}
+.story-chapter .muted,.story-chapter .story-lore p.muted{color:#e8eeff;opacity:1;text-shadow:0 1px 2px rgba(0,0,0,.7)}

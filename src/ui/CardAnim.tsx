@@ -146,7 +146,7 @@ export function TowerFx({ def, className, tiers, count, uid }: { def: TowerDef; 
 }
 
 /** A balloon that floats up and down the card (20% to 80% of its height), bursts into confetti after three passes, waits half a second, then a fresh one starts. */
-export function BalloonLane({ id, className }: { id: string; className?: string }) {
+export function BalloonLane({ id, className, fit, string = true, maxS, crop }: { id: string; className?: string; /** use the whole height: the balloon (and its string) travels from the very top to the very bottom */ fit?: boolean; /** draw a swaying string under the balloon (default on) */ string?: boolean; maxS?: number; /** let the string run off the bottom edge (cropped) so the balloon can use the whole height */ crop?: boolean }) {
   const ref = useAnimCanvas((env) => {
     const def = BALLOONS[id]; const col = def?.color ?? '#ff3b3b';
     // phase 0..1 within the current pass; pass 0,1,2 are the three traversals, pass 3 continues until a random moment, then it bursts
@@ -154,9 +154,10 @@ export function BalloonLane({ id, className }: { id: string; className?: string 
     const parts: P[] = []; let alive = true, lastY = 0, lastX = 0;
     return (dt) => {
       const { x, W, H, dpr } = env; t += dt;
-      const top = H * 0.2, bot = H * 0.8, range = Math.max(10, bot - top);
+      const sz = Math.min(string ? W - 14 : W, maxS ?? 78), sl = string && !crop ? sz * 0.4 : 0;
+      const top = fit ? sz * 0.5 + 1 : H * 0.2, bot = fit ? H - sz * 0.5 - sl - (crop ? 3 : 1) : Math.max(top + 12, Math.min(H * 0.8, H - sz * 0.5 - sl - 1)), range = Math.max(10, bot - top);
       dur = Math.max(1.3, Math.min(3.2, range / 62));
-      if (alive) {
+      if (fit) { alive = true; grow = 1; } else if (alive) {
         ph += dt / dur; grow = Math.min(1, grow + dt * 3);
         if (ph >= 1) { ph -= 1; pass++; }
         if (pass >= 3 && ph >= burstAt) { alive = false; wait = 0.5; confetti(parts, lastX, lastY, col, 26, Math.min(W * 1.9, 120)); }
@@ -165,14 +166,21 @@ export function BalloonLane({ id, className }: { id: string; className?: string 
       if (alive) {
         // pass 0 rises from the bottom, 1 sinks, 2 rises again...
         const e = (1 - Math.cos(ph * Math.PI)) / 2, up = pass % 2 === 0;
-        const y = up ? bot - e * range : top + e * range;
-        const s = Math.min(W, 78) * (0.4 + 0.6 * grow), cx = W / 2 + Math.sin(t * 1.7) * Math.min(3, W * 0.05);
+        // fit mode: one continuous, smooth sine float over the whole height (no bursts, no restarts)
+        const y = fit ? (top + bot) / 2 - Math.sin(t * 2 * Math.PI / 3.4) * range / 2 : up ? bot - e * range : top + e * range;
+        const s = sz * (0.4 + 0.6 * grow), cx = W / 2 + Math.sin(t * 1.7) * Math.min(string ? 5 : 3, W * 0.08);
         lastX = cx; lastY = y;
         const im = iconImg(id);
+        if (string) {
+          // a little curl of string that trails and sways under the balloon
+          const sx = cx + Math.sin(t * 1.3) * s * 0.06, sy = y + s * 0.2, ln = s * 0.4 * (0.4 + 0.6 * grow), w1 = Math.sin(t * 3.1) * s * 0.16, w2 = Math.sin(t * 3.1 + 1.6) * s * 0.12;
+          x.save(); x.strokeStyle = 'rgba(255,255,255,.78)'; x.lineWidth = Math.max(1, s * 0.035); x.lineCap = 'round';
+          x.beginPath(); x.moveTo(sx, sy); x.bezierCurveTo(sx + w1, sy + ln * 0.35, sx + w2, sy + ln * 0.7, sx + w1 * 0.6, sy + ln); x.stroke(); x.restore();
+        }
         if (im.complete && im.naturalWidth) { x.save(); x.translate(cx, y); x.rotate(Math.sin(t * 1.3) * 0.07); x.scale(1 + Math.sin(t * 3) * 0.012, 1 - Math.sin(t * 3) * 0.012); x.drawImage(im, -s / 2, -s / 2, s, s); x.restore(); }
       }
       stepParts(x, parts, dt, 260);
     };
-  }, [id]);
+  }, [id, fit, string, maxS, crop]);
   return <canvas ref={ref} className={'blane ' + (className ?? '')} aria-hidden />;
 }

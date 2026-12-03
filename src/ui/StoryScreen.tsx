@@ -10,21 +10,21 @@ import type { Save } from './store';
 import { isUnlocked } from './store';
 import { AmbientBg } from './AmbientBg';
 import { Ai, DiffIcon } from './AnimIcons';
-import { Back } from './icons';
+import { Back, Star } from './icons';
 import { useDragScroll } from './dragScroll';
 
-interface Props { data: Save; onBack: () => void; onStart: (map: number, diff: Difficulty['id']) => void; focus?: number }
+interface Props { data: Save; update: (f: (s: Save) => Save) => void; onBack: () => void; onStart: (map: number, diff: Difficulty['id']) => void; focus?: number }
 
 const cleared = (d: Save, m: number) => (d.medals[m]?.length ?? 0) > 0;
 const heroIcon = (id: string, px: number) => { const h = HERO_BY_ID[id]; return h ? towerIcon(h.def, px) : ''; };
 
 /** Story mode: ten chapters over the fifty maps. Progress comes from the normal map medals. */
-export function StoryScreen({ data, onBack, onStart, focus }: Props) {
+export function StoryScreen({ data, update, onBack, onStart, focus }: Props) {
   const nextMap = (() => { for (let i = 0; i < 50; i++) if (!cleared(data, i)) return i; return 50; })();
   const [open, setOpen] = useState<number | null>(focus ?? null);
   const [pick, setPick] = useState<number | null>(null);
   const [dossier, setDossier] = useState(false);
-  const [diff, setDiff] = useState<Difficulty['id']>('medium');
+  const [diffTap, setDiffTap] = useState<Difficulty['id'] | null>(null);
   const body = useDragScroll<HTMLDivElement>(true);
   const total = Array.from({ length: 50 }, (_, i) => cleared(data, i)).filter(Boolean).length;
 
@@ -40,7 +40,7 @@ export function StoryScreen({ data, onBack, onStart, focus }: Props) {
         const lock = !isUnlocked(data, c.id * 5);
         const th = THEMES[c.id];
         return (
-          <button key={c.id} className={'story-card' + (lock ? ' locked' : '') + (nextMap >= c.id * 5 && nextMap < c.id * 5 + 5 ? ' now' : '')} style={{ ['--tc' as any]: th.accent, background: `linear-gradient(135deg, ${th.ground[2]}, ${th.ground[1]})` }}
+          <button key={c.id} className={'story-card' + (lock ? ' locked' : '') + (nextMap >= c.id * 5 && nextMap < c.id * 5 + 5 ? ' now' : '')} style={{ ['--tc' as any]: th.accent, ['--g1' as any]: th.ground[1], ['--g2' as any]: th.ground[2] }}
             onClick={() => { audio.play(lock ? 'clink' : 'click'); if (!lock) setOpen(c.id); }}>
             <img className="story-hero" src={heroIcon(c.hero, 72)} alt="" />
             <span className="story-meta"><small>Chapter {c.id + 1} · {th.name}</small><b>{c.title}</b>
@@ -55,7 +55,7 @@ export function StoryScreen({ data, onBack, onStart, focus }: Props) {
 
   const ch = open !== null ? CHAPTERS[open] : null;
   const chapterView = ch && (
-    <div className="story-chapter">
+    <div className="story-chapter" style={{ ['--tc' as any]: THEMES[ch.id].accent, ['--g1' as any]: THEMES[ch.id].ground[1], ['--g2' as any]: THEMES[ch.id].ground[2] }}>
       <div className="story-intro">
         <img className="story-hero big" src={heroIcon(ch.hero, 96)} alt="" />
         <div><small>Featured hero: {ch.heroName}</small>{ch.intro.map((t, i) => <p key={i}>{t}</p>)}</div>
@@ -87,10 +87,11 @@ export function StoryScreen({ data, onBack, onStart, focus }: Props) {
 
   return (
     <div className="story amb-host">
-      <AmbientBg kind="maps" color="#ffd23a" />
+      <AmbientBg kind="story" color="#ffd23a" />
       <header className="maps-head">
         <button className="icon-btn" onClick={() => { audio.play('click'); if (open !== null) setOpen(null); else onBack(); }} aria-label="Back"><Back /></button>
         <div className="story-hd"><Ai k="book" size={40} /><div><h1>{ch ? ch.title : 'Story'}</h1><p>{ch ? `${THEMES[ch.id].name} · chapter ${ch.id + 1} of 10` : `${VILLAIN} is inflating the world. ${total} of 50 maps cleared.`}</p></div></div>
+        {!ch && <label className="unlock story-unlock"><input type="checkbox" checked={!!data.unlockAll} onChange={(e) => update((sv) => ({ ...sv, unlockAll: e.target.checked }))} /> Unlock all</label>}
       </header>
       <div className="story-body" ref={body}>{ch ? chapterView : chapterList}</div>
       {dossier && (
@@ -109,17 +110,20 @@ export function StoryScreen({ data, onBack, onStart, focus }: Props) {
       {pick !== null && (
         <div className="modal-back" onClick={() => setPick(null)}>
           <div className="modal story-brief" onClick={(e) => e.stopPropagation()}>
-            <h2 className="ttl"><Ai k="map" size={36} />{getMap(pick).name}</h2>
+            <button className="icon-btn modal-x" onClick={() => setPick(null)} aria-label="Back to story"><Back size={18} /></button>
+            <h2 className="sb-title">{getMap(pick).name}</h2>
+            <span className="dm-meta">Chapter {Math.floor(pick / 5) + 1} · mission {(pick % 5) + 1} · {THEMES[getMap(pick).theme].name}</span>
             <p>{CHAPTERS[Math.floor(pick / 5)].beats[pick % 5].brief}</p>
-            <p className="muted">Pick a difficulty. Taking {CHAPTERS[Math.floor(pick / 5)].heroName} along is optional, but they would appreciate it.</p>
-            <div className="story-diffs">
+            <p className="dm-hint">Choose difficulty <span>· {CHAPTERS[Math.floor(pick / 5)].heroName} is optional, but would appreciate it</span></p>
+            <div className="diff-list">
               {DIFFICULTIES.map((d) => (
-                <button key={d.id} className={'diff-btn' + (diff === d.id ? ' on' : '')} style={{ ['--dc' as any]: d.color }} onClick={() => { audio.play('click', 0.6); setDiff(d.id); }}><DiffIcon id={d.id} size={28} />{d.name}</button>
+                <div key={d.id} className="diff-row" style={{ ['--dc' as any]: d.color }}>
+                  <button className={'diff-btn' + (diffTap === d.id ? ' tap' : '')} onClick={() => { if (diffTap) return; setDiffTap(d.id); audio.play('click'); const m = pick; window.setTimeout(() => onStart(m, d.id), 650); }}>
+                    <span className="diff-name"><DiffIcon id={d.id} size={30} />{d.name}{(data.medals[pick] ?? []).includes(d.id) && <Star size={16} color={d.color} />}</span>
+                    <span className="diff-desc">{d.desc}</span>
+                  </button>
+                </div>
               ))}
-            </div>
-            <div className="draft-btns">
-              <button className="btn btn-ghost" onClick={() => setPick(null)}><Ai k="x" />Not Yet</button>
-              <button className="btn btn-play" onClick={() => { audio.play('click'); onStart(pick, diff); }}><Ai k="play" />Begin Mission</button>
             </div>
           </div>
         </div>

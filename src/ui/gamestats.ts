@@ -3,7 +3,7 @@
 const KEY = 'skyburst-gamestats-v1';
 
 export interface DiffStat { runs: number; wins: number; losses: number; abandoned: number; ms: number; roundsSum: number; progSum: number; finished: number; bestRound: number; fastestWin: number; livesLost: number; pops: number; towers: number; }
-export interface ArcStat { plays: number; ms: number; scoreSum: number; best: number; pops?: number; }
+export interface ArcStat { plays: number; ms: number; scoreSum: number; best: number; pops?: number; abandoned?: number; abMs?: number; }
 export interface MapStat { runs: number; wins: number; ms: number; bestRound: number; fastestWin: number; lostLives: number; byDiff: Record<string, { runs: number; wins: number; bestRound: number }>; }
 export interface ChalStat { runs: number; wins: number; ms: number; bestRound: number; fastestWin: number; lostLives: number; }
 export interface KindStat { runs: number; wins: number; ms: number; }
@@ -15,7 +15,7 @@ export interface InstStat {
   byDiff: Record<string, { runs: number; wins: number; best: number; ms: number }>;
   towerUse: Record<string, number>; popTypes: Record<string, number>; hist: HistRun[]; first: number; last: number;
   // arcade
-  plays: number; scoreSum: number; best: number; modes: Record<string, { plays: number; best: number; sum: number }>; scores: { t: number; s: number; m: string; ms: number }[];
+  abMs?: number; plays: number; scoreSum: number; best: number; modes: Record<string, { plays: number; best: number; sum: number }>; scores: { t: number; s: number; m: string; ms: number }[];
 }
 export interface GameStats {
   inst: Record<string, InstStat>;
@@ -25,6 +25,8 @@ export interface GameStats {
   arcade: Record<string, ArcStat>; arcadeModes: Record<string, number>;
   winStreak: number; bestWinStreak: number; longestRunMs: number; longestWinRounds: number;
   campaignPops: number; arcadePops: number;
+  /** The run in progress (cleared when it ends or the game screen closes), so a run cut short by a reload is counted as abandoned on the next launch. */
+  open?: { kind: string; diff: string; map: number; chal?: string } | null;
 }
 
 const blankDiff = (): DiffStat => ({ runs: 0, wins: 0, losses: 0, abandoned: 0, ms: 0, roundsSum: 0, progSum: 0, finished: 0, bestRound: 0, fastestWin: 0, livesLost: 0, pops: 0, towers: 0 });
@@ -89,6 +91,15 @@ function foldRun(c: { map: number; chal?: string; diff: string; ms: number }, o:
     r.hist.push({ t: Date.now(), r: round, o, ms: c.ms, d: c.diff, lv: lives }); if (r.hist.length > 30) r.hist.shift();
   }
 }
+// a run that was cut short (page reloaded, tab discarded) never reached runEnd/runClose: count it as abandoned now
+if (S.open) {
+  const o = S.open; S.open = null;
+  try {
+    const c = { map: o.map, chal: o.chal, diff: o.diff, ms: 0 };
+    foldRun(c, 'a', 0, 0, {}, 0);
+    const d = S.diff[o.diff] ?? (S.diff[o.diff] = blankDiff()); d.abandoned++;
+  } catch { /* ignore */ }
+}
 const IDLE = 60_000;
 
 function tick() {
@@ -131,11 +142,23 @@ export const gstats = {
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* ignore */ }
     listeners.forEach((l) => l());
   },
+  /** Wipe every map ('m'), challenge ('c') or arcade ('a') record at once. Run totals by difficulty and the main page's time and habits stay. */
+  resetGroup(g: 'm' | 'c' | 'a') {
+    for (const k of Object.keys(S.inst)) if (k[0] === g && k[1] === ':') delete S.inst[k];
+    const CK = ['ladder', 'weekly', 'run'];
+    if (g === 'm') { S.maps = {}; for (const k of Object.keys(S.kinds)) if (!CK.includes(k)) delete S.kinds[k]; S.campaignPops = 0; }
+    else if (g === 'c') { S.chal = {}; for (const k of CK) delete S.kinds[k]; }
+    else { S.arcade = {}; S.arcadeModes = {}; S.arcadePops = 0; }
+    if (g !== 'a') { S.bestWinStreak = 0; S.winStreak = 0; S.longestRunMs = 0; S.longestWinRounds = 0; }
+    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* ignore */ }
+    listeners.forEach((l) => l());
+  },
   setCtx(c: string) { ctx = c; },
   /** active play time of the current run so far (stops counting once it has ended) */
   runMs: () => cur?.ms ?? 0,
   runStart(kind: string, diff: string, map: number, chal?: string) {
-    cur = { kind, diff, map, ms: 0, ended: false, chal };
+    if (cur && !cur.ended) gstats.runClose();   // restarting mid-run: the earlier attempt counts as abandoned, not as a run with no outcome
+    cur = { kind, diff, map, ms: 0, ended: false, chal }; S.open = { kind, diff, map, chal };
     const d = S.diff[diff] ?? (S.diff[diff] = blankDiff()); d.runs++;
     const m = mapRow(map); m.runs++; (m.byDiff[diff] ??= { runs: 0, wins: 0, bestRound: 0 }).runs++;
     if (chal) chalRow(chal).runs++;
@@ -144,7 +167,7 @@ export const gstats = {
     persist();
   },
   runEnd(r: { win: boolean; round: number; total: number; lostLives: number; pops: number; towers: number }, tally: Record<string, number> = {}) {
-    if (!cur || cur.ended) return; cur.ended = true;
+    if (!cur || cur.ended) return; cur.ended = true; S.open = null;
     foldRun(cur, r.win ? 'w' : 'l', r.round, r.lostLives, tally, r.pops);
     const d = S.diff[cur.diff] ?? (S.diff[cur.diff] = blankDiff());
     d.finished++; d.ms += cur.ms; d.roundsSum += r.round; d.progSum += Math.min(1, r.round / Math.max(1, r.total));
@@ -169,8 +192,9 @@ export const gstats = {
   /** Called when the game screen closes; counts as abandoned if the run never finished. */
   runClose(info?: { round: number; lostLives: number; tally: Record<string, number> }) {
     if (!cur) return;
+    S.open = null;
     if (!cur.ended) {
-      if (info) foldRun(cur, 'a', info.round, info.lostLives, info.tally, sumPref(info.tally, 'pop:'));
+      foldRun(cur, 'a', info?.round ?? 0, info?.lostLives ?? 0, info?.tally ?? {}, info ? sumPref(info.tally, 'pop:') : 0);
       const d = S.diff[cur.diff] ?? (S.diff[cur.diff] = blankDiff()); d.abandoned++; d.ms += cur.ms;
       const k = S.kinds[cur.kind] ?? (S.kinds[cur.kind] = { runs: 0, wins: 0, ms: 0 }); k.ms += cur.ms;
       mapRow(cur.map).ms += cur.ms; if (cur.chal) chalRow(cur.chal).ms += cur.ms;
@@ -186,6 +210,14 @@ export const gstats = {
     const r = instRow('a:' + id); r.plays++; r.ms += ms; r.pops += pops; r.scoreSum += score; r.best = Math.max(r.best, score);
     const md = (r.modes[mode] ??= { plays: 0, best: 0, sum: 0 }); md.plays++; md.sum += score; md.best = Math.max(md.best, score);
     r.scores.push({ t: Date.now(), s: score, m: mode, ms }); if (r.scores.length > 30) r.scores.shift();
+    persist();
+  },
+  /** An arcade game left before it ended (quit, back, restart): keeps the time and pops but is not a scored play. */
+  arcadeAbandon(id: string, mode: string, ms: number, pops: number) {
+    const a = S.arcade[id] ?? (S.arcade[id] = { plays: 0, ms: 0, scoreSum: 0, best: 0 });
+    a.abandoned = (a.abandoned ?? 0) + 1; a.abMs = (a.abMs ?? 0) + ms; a.pops = (a.pops ?? 0) + pops;
+    S.arcadePops += pops;
+    const r = instRow('a:' + id); r.abandoned++; r.abMs = (r.abMs ?? 0) + ms; r.pops += pops;
     persist();
   },
   reset() {

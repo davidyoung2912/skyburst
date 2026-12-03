@@ -6,7 +6,7 @@ import { BALLOONS } from '../game/balloons';
 import { ARCADE_GAMES } from '../arcade/registry';
 import { LADDER } from '../game/challenges';
 import { ChartCard, Columns, Donut, HBars } from './StatCharts';
-import { Fun, ResetStatsBtn, Row, Sec, Tile, n, pct } from './StatsModal';
+import { SecNav, Fun, ResetStatsBtn, Row, Sec, Tile, n, pct } from './StatsModal';
 import { fmtDur, gstats, InstStat } from './gamestats';
 import { progress } from './progress';
 
@@ -26,14 +26,14 @@ export function InstStatsModal({ scope, onClose }: { scope: StatScope; onClose: 
   else if (scope.kind === 'chal') { const c = LADDER.find((x) => x.id === scope.id); title = c?.name ?? 'Challenge'; sub = `Challenge #${(c ? LADDER.indexOf(c) : 0) + 1} · ${c?.desc ?? ''}`; }
   else { const g = ARCADE_GAMES.find((x) => x.id === scope.id); title = g?.name ?? 'Arcade'; sub = `Arcade · ${g?.desc ?? ''}`; }
   const head = (tiles: React.ReactNode) => (
-    <div className="st-hero"><h2>{title}</h2><p>{sub}</p><div className="st-tiles">{tiles}</div><small className="st-legend">Stats for this {scope.kind === 'map' ? 'map' : scope.kind === 'chal' ? 'challenge' : 'game'} only · <i>Gold italics</i> = completely made up</small></div>
+    <div className="st-hero"><h2>{title}</h2><p>{sub}</p><div className="st-tiles">{tiles}</div><small className="st-legend">Stats for this {scope.kind === 'map' ? 'map' : scope.kind === 'chal' ? 'challenge' : 'game'} only</small><SecNav /></div>
   );
   const shell = (body: React.ReactNode, tiles: React.ReactNode) => (
     <div className="modal-back" onClick={onClose}>
       <div className="modal stats-modal" onClick={(e) => e.stopPropagation()}>
         <button className="icon-btn st-x" onClick={onClose} aria-label="Close">✕</button>
         {head(tiles)}
-        <div className="st-scroll">{body}{r && <div className="st-foot"><ResetStatsBtn label={`Reset Stats for this ${scope.kind === 'map' ? 'map' : scope.kind === 'chal' ? 'challenge' : 'game'}`} onConfirm={() => gstats.resetInst(key)} /></div>}</div>
+        <div className="st-scroll">{body}{r && <div className="st-foot"><ResetStatsBtn label={`Reset Stats for This ${scope.kind === 'map' ? 'Map' : scope.kind === 'chal' ? 'Challenge' : 'Game'}`} onConfirm={() => gstats.resetInst(key)} /></div>}</div>
       </div>
     </div>
   );
@@ -55,6 +55,8 @@ export function InstStatsModal({ scope, onClose }: { scope: StatScope; onClose: 
         </div>}
         <div className="st-grid">
           <Row k="Games played" v={r.plays} />
+          <Row k="Games abandoned" v={r.abandoned} />
+          <Row k="Time in abandoned games" v={r.abMs ? fmtDur(r.abMs) : '–'} />
           <Row k="Best score" v={r.best.toLocaleString()} />
           <Row k="Average score" v={Math.round(avg).toLocaleString()} />
           <Row k="Total score" v={r.scoreSum.toLocaleString()} />
@@ -93,7 +95,7 @@ export function InstStatsModal({ scope, onClose }: { scope: StatScope; onClose: 
   return shell(<>
     <Sec icon="📈" title="Results" sub="How your runs here have gone">
       <div className="sc-pair">
-        <ChartCard title="Run outcomes"><Donut center={String(r.runs)} sub="runs" data={[{ label: 'Won', value: r.wins, color: '#7be39a' }, { label: 'Lost', value: r.losses, color: '#ff7a8a' }, { label: 'Abandoned', value: r.abandoned, color: '#8d96b8' }]} /></ChartCard>
+        <ChartCard title="Run outcomes"><Donut center={String(r.runs)} sub="runs" data={[{ label: 'Won', value: r.wins, color: '#7be39a' }, { label: 'Lost', value: r.losses, color: '#ff7a8a' }, { label: 'Abandoned', value: r.abandoned, color: '#8d96b8' }, ...(r.runs - r.wins - r.losses - r.abandoned > 0 ? [{ label: 'Unfinished', value: r.runs - r.wins - r.losses - r.abandoned, color: '#5b6590' }] : [])]} /></ChartCard>
         {recent.length > 0 && <ChartCard title="Round reached" note={`last ${recent.length} · wins in gold`}><Columns height={80} data={recent.map((h, i) => ({ label: i % 4 === 3 ? String(i + 1) : '', value: h.r, hl: h.o === 'w', tip: `${OUT[h.o]} · round ${h.r} · ${fmtDur(h.ms)} · ${h.d}` }))} /></ChartCard>}
       </div>
       <div className="st-grid">

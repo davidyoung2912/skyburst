@@ -4,6 +4,7 @@ import { CARD_BY_ID } from '../game/mission';
 import { AmbientBg } from './AmbientBg';
 import { CardStats } from './CardStats';
 import { InstStatsModal, StatScope } from './InstStatsModal';
+import { MapsStatsModal } from './MapsStatsModal';
 import { useScreenTips, useTipWhen } from './useTips';
 import { useDragScroll } from './dragScroll';
 import React, { useEffect, useRef, useState } from 'react';
@@ -247,6 +248,7 @@ export function MapSelect({ data, update, onBack, onStart, onCode, initialTab, o
   const [lockMsg, setLockMsg] = useState('');
   useEffect(() => { setLockMsg(''); }, [pick]);
   const [statScope, setStatScope] = useState<StatScope | null>(null);
+  const [mapsStats, setMapsStats] = useState(false);
   useScreenTips(() => ['m:intro'], { delay: 1300 });
   useTipWhen(pick !== null, 'm:diff', { delay: 600 });
   const [tabTap, setTabTap] = useState<number | null>(null);
@@ -276,7 +278,10 @@ export function MapSelect({ data, update, onBack, onStart, onCode, initialTab, o
         <Ai k="tPlay" size={44} />
         <div>
           <h1>{mine ? 'My Maps' : th.name}</h1>
-          <p>{mine ? `${customCount()} of ${MAX_MAPS} saved` : `Maps ${theme * 5 + 1}–${theme * 5 + 5} of 50${theme === 0 ? ' + 2 larger maps' : ''}`}</p>
+          <div className="arc-subrow">
+            <p>{mine ? `${customCount()} of ${MAX_MAPS} saved` : `Maps ${theme * 5 + 1}–${theme * 5 + 5} of 50${theme === 0 ? ' + 2 larger maps' : ''}`}</p>
+            <button className="btn btn-ghost arc-stats-btn" onClick={() => { audio.play('click'); setMapsStats(true); }}><Ai k="chart" size={18} />Stats</button>
+          </div>
         </div>
       <nav className={'theme-tabs' + (tabsEntering ? ' entering' : '')}>
         {THEMES.map((t, i) => (
@@ -320,7 +325,7 @@ export function MapSelect({ data, update, onBack, onStart, onCode, initialTab, o
           <div className="modal intro-modal" onClick={(e) => e.stopPropagation()}>
             <h2 className="ttl"><Ai k="map" size={40} />Pick Your Battlefield</h2>
             <p>There are <b>50 preset maps</b> across <b>10 terrain types</b>. Each is scored for good tower spots and sorted by difficulty, and clearing maps unlocks more towers.</p>
-            <p>Want something of your own? Open the <b>Map Editor</b> and draw a road with your finger. Skyburst smooths it, rates it, and can even <b>Pretty It</b> for you. Create and keep up to <b>30 custom maps</b>, then <b>share</b> any of them with a friend as a short code.</p>
+            <p>Want something of your own? Open the <b>Map Editor</b> and draw a road by dragging across the board. Skyburst smooths it, rates it, and can even <b>Pretty It</b> for you. Create and keep up to <b>30 custom maps</b>, then <b>share</b> any of them with a friend as a short code.</p>
             <p className="muted">Your maps live on the last tab, My Maps. Tap the New Map card there to start.</p>
             <div className="menu-col"><button className="btn btn-play" onClick={() => { audio.play('click'); closeIntro(); }}><Ai k="check" />Got It</button></div>
           </div>
@@ -419,7 +424,6 @@ export function MapSelect({ data, update, onBack, onStart, onCode, initialTab, o
           </div>
         </div>
       )}
-      {statScope && <InstStatsModal scope={statScope} onClose={() => setStatScope(null)} />}
       {pick !== null && (
         <div className="modal-back dm-back" onClick={() => setPick(null)}>
           <div className="modal diff-modal" ref={dmRef} onClick={(e) => e.stopPropagation()}>
@@ -432,6 +436,7 @@ export function MapSelect({ data, update, onBack, onStart, onCode, initialTab, o
               {getMap(pick).features.length > 0 && (
                 <ul className="feat-list">{getMap(pick).features.map((f) => <li key={f}><b>{FEATURE_INFO[f].name}</b><span> — {FEATURE_INFO[f].tip}</span></li>)}</ul>
               )}
+              <button className="btn btn-ghost dm-stats-btn" onClick={() => { audio.play('click'); setStatScope({ kind: 'map', id: pick }); }}><Ai k="chart" size={18} />Map stats</button>
             </div>
             <div className="dm-right">
               <div className="len-seg mode-seg" role="group" aria-label="Play mode">
@@ -466,6 +471,8 @@ export function MapSelect({ data, update, onBack, onStart, onCode, initialTab, o
           </div>
         </div>
       )}
+      {mapsStats && <MapsStatsModal data={data} onClose={() => setMapsStats(false)} />}
+      {statScope && <div className="dm-stats-layer"><InstStatsModal scope={statScope} onClose={() => setStatScope(null)} /></div>}
     </div>
   );
 }

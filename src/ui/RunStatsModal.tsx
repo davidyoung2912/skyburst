@@ -2,7 +2,7 @@ import React from 'react';
 import { TOWERS } from '../game/towers';
 import { BALLOONS } from '../game/balloons';
 import { ChartCard, Clock24, Cloud, Columns, CountUp, Donut, Gauge, HBars, Line, Wow } from './StatCharts';
-import { Fun, Row, Sec, Tile, n } from './StatsModal';
+import { SecNav, Fun, Row, Sec, Tile, n } from './StatsModal';
 import { fmtDur } from './gamestats';
 
 export interface RunData {
@@ -29,7 +29,7 @@ export function RunStatsModal({ d, onClose }: { d: RunData; onClose: () => void 
   const mins = d.ms / 60000;
   const ppm = mins > 0.15 ? Math.round(d.pops / mins) : '–';
   const hero = (tiles: React.ReactNode) => (
-    <div className="st-hero"><h2>{d.title}</h2><p>{d.sub}</p><div className="st-tiles">{tiles}</div><small className="st-legend">This run only · <i>Gold italics</i> = completely made up</small></div>
+    <div className="st-hero"><h2>{d.title}</h2><p>{d.sub}</p><div className="st-tiles">{tiles}</div><small className="st-legend">This run only</small><SecNav /></div>
   );
   const shell = (tiles: React.ReactNode, body: React.ReactNode) => (
     <div className="modal-back" onClick={onClose} style={{ zIndex: 450 }}>

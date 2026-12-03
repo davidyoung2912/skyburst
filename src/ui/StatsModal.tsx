@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { DIFFICULTIES, getMap } from '../game/maps';
 import { DiffIcon } from './AnimIcons';
 import { TOWERS } from '../game/towers';
@@ -18,6 +18,38 @@ export const n = (x: number, d = 1) => (x >= 100 ? Math.round(x).toLocaleString(
 export function Fun({ k, v }: { k: string; v: React.ReactNode }) { return <div className="st-row st-fun"><span>{k}</span><b>{v}</b></div>; }
 export function Sec({ icon, title, sub, children }: { icon: string; title: string; sub: string; children: React.ReactNode }) {
   return <section className="st-sec"><header><span className="st-ic">{icon}</span><div><h3>{title}</h3><p>{sub}</p></div></header>{children}</section>;
+}
+
+/** Chips under the hero that jump to each section of a long stats page; found from the page itself, so every stats modal gets one. */
+const SHORT: Record<string, string> = { 'Where your time goes': 'Your time', 'Wild records': 'Records', 'By difficulty': 'Difficulty', 'Build & battle': 'Build', 'Versus your record': 'Versus' };
+export function SecNav() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [items, setItems] = useState<{ title: string; icon: string }[]>([]);
+  const [cur, setCur] = useState(0);
+  useEffect(() => {
+    const modal = ref.current?.closest('.stats-modal');
+    const sc = modal?.querySelector('.st-scroll') as HTMLElement | null;
+    if (!sc) return;
+    const secs = () => [...sc.querySelectorAll(':scope > section.st-sec, :scope > * > section.st-sec')] as HTMLElement[];
+    const read = () => { const l = secs().map((e) => ({ title: e.querySelector('h3')?.textContent ?? '', icon: e.querySelector('.st-ic')?.textContent ?? '' })); setItems((o) => (o.length === l.length && o.every((x, i) => x.title === l[i].title) ? o : l)); };
+    const spy = () => { const top = sc.getBoundingClientRect().top; let c = 0; secs().forEach((e, i) => { if (e.getBoundingClientRect().top - top <= 60) c = i; }); if (sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 4) c = Math.max(0, secs().length - 1); setCur(c); };
+    read(); spy();
+    const t = window.setTimeout(read, 400);
+    sc.addEventListener('scroll', spy, { passive: true });
+    return () => { window.clearTimeout(t); sc.removeEventListener('scroll', spy); };
+  }, []);
+  const go = (i: number) => {
+    const sc = ref.current?.closest('.stats-modal')?.querySelector('.st-scroll') as HTMLElement | null;
+    const e = sc && ([...sc.querySelectorAll('section.st-sec')][i] as HTMLElement | undefined);
+    if (!sc || !e) return;
+    sc.scrollTo({ top: sc.scrollTop + e.getBoundingClientRect().top - sc.getBoundingClientRect().top - 8, behavior: 'smooth' });
+  };
+  if (items.length < 3) return <div ref={ref} />;
+  return (
+    <div className="jump-chips st-nav" ref={ref} role="navigation" aria-label="Sections">
+      {items.map((it, i) => <button key={it.title + i} className={'chip' + (i === cur ? ' on' : '')} onClick={() => go(i)}><span aria-hidden="true">{it.icon}</span> {SHORT[it.title] ?? it.title}</button>)}
+    </div>
+  );
 }
 export function Tile({ v, k }: { v: React.ReactNode; k: string }) { return <div className="st-tile"><b>{v}</b><span>{k}</span></div>; }
 export function Row({ k, v }: { k: string; v: React.ReactNode }) { return <div className="st-row"><span>{k}</span><b>{v}</b></div>; }
@@ -86,54 +118,9 @@ export function StatsModal({ onClose }: { onClose: () => void }) {
             <Tile v={pct(wins, finishedRuns)} k="Win rate" />
             <Tile v={<CountUp v={p.pops ?? 0} />} k="Pops" />
           </div>
-          <small className="st-legend"><i>Gold italics</i> = completely made up</small>
+          <SecNav />
         </div>
         <div className="st-scroll">
-          <Sec icon="⏱" title="Playing" sub="How long you have been at this"><ChartCard title="Minutes played, last 14 days" note="today in gold"><Columns data={last14} fmt={(v) => `${Math.round(v)}m`} /></ChartCard><div className="st-grid">
-            <Row k="Times launched" v={g.launches} />
-            <Row k="Total play time" v={fmtDur(g.totalMs)} />
-            <Row k="This session" v={fmtDur(gstats.sessionMs())} />
-            <Row k="Longest session" v={fmtDur(g.longestSession)} />
-            <Row k="Avg session" v={g.sessions ? fmtDur(g.totalMs / g.sessions) : '–'} />
-            <Row k="Today" v={fmtDur(today)} />
-            <Row k="Last 7 days" v={fmtDur(week)} />
-            <Row k="Days played" v={days} />
-            <Row k="First played" v={g.first ? new Date(g.first).toLocaleDateString() : '–'} />
-            <Row k="Longest run" v={fmtDur(g.longestRunMs)} />
-            <Fun k="Snacks you could have eaten instead" v={n(mins / 7)} />
-            <Fun k="Times you said 'one more round'" v={n(g.launches * 3 + mins / 11)} />
-            <Fun k="Productive hours sacrificed" v={n(hrs * 0.83)} />
-            <Fun k="Emails ignored (est.)" v={n(mins * 0.6)} />
-            <Fun k="Chair posture rating" v={hrs < 1 ? 'Fine' : hrs < 5 ? 'Shrimp' : 'Question mark'} />
-            <Fun k="Eye blinks skipped" v={n(mins * 9)} />
-          </div><p className="muted st-note">Time only counts while the game is open and you are playing.</p></Sec>
-
-          <Sec icon="🎚" title="By difficulty" sub="Runs, win rate and round progress for each difficulty">
-            <div className="sc-pair">
-              <ChartCard title="Run outcomes"><Donut center={String(totalRuns)} sub="runs" data={[{ label: 'Won', value: wins, color: '#7be39a' }, { label: 'Lost', value: losses, color: '#ff7a8a' }, { label: 'Abandoned', value: abandoned, color: '#8d96b8' }]} /></ChartCard>
-              <ChartCard title="Time by difficulty"><Donut center={fmtDur(DIFFICULTIES.reduce((a, d) => a + g.diff[d.id].ms, 0))} sub="in runs" data={DIFFICULTIES.map((d) => ({ label: d.name, value: Math.round(g.diff[d.id].ms / 1000), color: d.color }))} /></ChartCard>
-            </div>
-            <div className="sc-pair">
-              <ChartCard title="Win rate"><HBars max={100} fmt={(v) => `${Math.round(v)}%`} data={DIFFICULTIES.map((d) => ({ label: d.name, value: g.diff[d.id].finished ? (g.diff[d.id].wins / g.diff[d.id].finished) * 100 : 0, color: d.color }))} /></ChartCard>
-              <ChartCard title="Avg progression" note="share of rounds cleared"><HBars max={100} fmt={(v) => `${Math.round(v)}%`} data={DIFFICULTIES.map((d) => ({ label: d.name, value: g.diff[d.id].finished ? (g.diff[d.id].progSum / g.diff[d.id].finished) * 100 : 0, color: d.color }))} /></ChartCard>
-            </div>
-            <div className="st-table">
-              <div className="st-th"><span /><span>Runs</span><span>Won</span><span>Time</span><span>Avg round</span><span>Avg prog.</span><span>Best</span></div>
-              {DIFFICULTIES.map((d) => { const s = g.diff[d.id]; return (
-                <div key={d.id} className="st-tr"><span style={{ color: d.color }} className="st-dn"><DiffIcon id={d.id} size={24} />{d.name}</span><span>{s.runs}</span><span>{pct(s.wins, s.finished)}</span><span>{fmtDur(s.ms)}</span><span>{s.finished ? (s.roundsSum / s.finished).toFixed(1) : '–'}</span><span>{pct(s.progSum, s.finished)}</span><span>{s.bestRound || '–'}</span></div>); })}
-            </div>
-            <div className="st-grid">
-              {DIFFICULTIES.map((d) => { const s = g.diff[d.id]; return <Row key={d.id} k={`${d.name} fastest win`} v={s.fastestWin ? fmtDur(s.fastestWin) : '–'} />; })}
-              <Row k="Abandoned runs" v={DIFFICULTIES.reduce((a, d) => a + g.diff[d.id].abandoned, 0)} />
-              <Fun k="Lives donated to balloons" v={n(lost)} />
-              <Fun k="Excuses invented after losses" v={n(losses * 2.4 + abandoned)} />
-              <Fun k="Times 'the map was unfair'" v={n(losses + abandoned * 0.5)} />
-              <Fun k="Expert bragging rights" v={g.diff.expert.wins ? 'Insufferable' : 'Pending'} />
-              <Fun k="Easy mode shame level" v={g.diff.easy.runs > g.diff.hard.runs + g.diff.expert.runs ? 'Moderate' : 'None. Allegedly'} />
-              <Row k="Avg run length" v={totalRuns ? fmtDur(DIFFICULTIES.reduce((a, d) => a + g.diff[d.id].ms, 0) / totalRuns) : '–'} />
-            </div>
-          </Sec>
-
           <Sec icon="⭐" title="Highlights" sub="Favorites and standout numbers">
             {balloonPops.length > 0 && <ChartCard title="Popped by balloon type" note="top 10"><HBars data={balloonPops} fmt={(v) => v.toLocaleString()} /></ChartCard>}
             <div className="sc-pair">
@@ -162,6 +149,32 @@ export function StatsModal({ onClose }: { onClose: () => void }) {
             <Row k="Pops per minute (campaign)" v={g.ctxMs.campaign ? Math.round(g.campaignPops / (g.ctxMs.campaign / 60000)) : '–'} />
           </div></Sec>
 
+          <Sec icon="🎚" title="By difficulty" sub="Runs, win rate and round progress for each difficulty">
+            <div className="sc-pair">
+              <ChartCard title="Run outcomes"><Donut center={String(totalRuns)} sub="runs" data={[{ label: 'Won', value: wins, color: '#7be39a' }, { label: 'Lost', value: losses, color: '#ff7a8a' }, { label: 'Abandoned', value: abandoned, color: '#8d96b8' }, ...(totalRuns - wins - losses - abandoned > 0 ? [{ label: 'Unfinished', value: totalRuns - wins - losses - abandoned, color: '#5b6590' }] : [])]} /></ChartCard>
+              <ChartCard title="Time by difficulty"><Donut center={fmtDur(DIFFICULTIES.reduce((a, d) => a + g.diff[d.id].ms, 0))} sub="in runs" data={DIFFICULTIES.map((d) => ({ label: d.name, value: Math.round(g.diff[d.id].ms / 1000), color: d.color }))} /></ChartCard>
+            </div>
+            <div className="sc-pair">
+              <ChartCard title="Win rate"><HBars max={100} fmt={(v) => `${Math.round(v)}%`} data={DIFFICULTIES.map((d) => ({ label: d.name, value: g.diff[d.id].finished ? (g.diff[d.id].wins / g.diff[d.id].finished) * 100 : 0, color: d.color }))} /></ChartCard>
+              <ChartCard title="Avg progression" note="share of rounds cleared"><HBars max={100} fmt={(v) => `${Math.round(v)}%`} data={DIFFICULTIES.map((d) => ({ label: d.name, value: g.diff[d.id].finished ? (g.diff[d.id].progSum / g.diff[d.id].finished) * 100 : 0, color: d.color }))} /></ChartCard>
+            </div>
+            <div className="st-table">
+              <div className="st-th"><span /><span>Runs</span><span>Won</span><span>Time</span><span>Avg round</span><span>Avg prog.</span><span>Best</span></div>
+              {DIFFICULTIES.map((d) => { const s = g.diff[d.id]; return (
+                <div key={d.id} className="st-tr"><span style={{ color: d.color }} className="st-dn"><DiffIcon id={d.id} size={24} />{d.name}</span><span>{s.runs}</span><span>{pct(s.wins, s.finished)}</span><span>{fmtDur(s.ms)}</span><span>{s.finished ? (s.roundsSum / s.finished).toFixed(1) : '–'}</span><span>{pct(s.progSum, s.finished)}</span><span>{s.bestRound || '–'}</span></div>); })}
+            </div>
+            <div className="st-grid">
+              {DIFFICULTIES.map((d) => { const s = g.diff[d.id]; return <Row key={d.id} k={`${d.name} fastest win`} v={s.fastestWin ? fmtDur(s.fastestWin) : '–'} />; })}
+              <Row k="Abandoned runs" v={DIFFICULTIES.reduce((a, d) => a + g.diff[d.id].abandoned, 0)} />
+              <Fun k="Lives donated to balloons" v={n(lost)} />
+              <Fun k="Excuses invented after losses" v={n(losses * 2.4 + abandoned)} />
+              <Fun k="Times 'the map was unfair'" v={n(losses + abandoned * 0.5)} />
+              <Fun k="Expert bragging rights" v={g.diff.expert.wins ? 'Insufferable' : 'Pending'} />
+              <Fun k="Easy mode shame level" v={g.diff.easy.runs > g.diff.hard.runs + g.diff.expert.runs ? 'Moderate' : 'None. Allegedly'} />
+              <Row k="Avg run length" v={totalRuns ? fmtDur(DIFFICULTIES.reduce((a, d) => a + g.diff[d.id].ms, 0) / totalRuns) : '–'} />
+            </div>
+          </Sec>
+
           <Sec icon="🎮" title="Modes" sub="Campaign, daily, challenges and streaks">{Object.keys(g.kinds).length > 0 && <ChartCard title="Time by mode"><HBars fmt={fmtDur} data={Object.entries(g.kinds).map(([k, s]) => ({ label: KIND[k] ?? k, value: s.ms }))} /></ChartCard>}<div className="st-grid">
             {Object.entries(g.kinds).map(([k, s]) => <Row key={k} k={KIND[k] ?? k} v={`${s.runs} runs · ${s.wins} won · ${fmtDur(s.ms)}`} />)}
             {!Object.keys(g.kinds).length && <Row k="No runs yet" v="–" />}
@@ -173,15 +186,41 @@ export function StatsModal({ onClose }: { onClose: () => void }) {
             <Row k="Most rounds in a win" v={g.longestWinRounds || '–'} />
           </div></Sec>
 
-          <Sec icon="🧭" title="Where your time goes" sub="Time spent in each part of the game">
-            <div className="st-grid st-funs">
-              <Fun k="Time spent staring at menus" v={fmtDur((g.ctxMs.maps ?? 0) + (g.ctxMs.title ?? 0) + (g.ctxMs.almanac ?? 0))} />
-              <Fun k="Time 'just checking' the Encyclopedia" v={fmtDur(g.ctxMs.almanac ?? 0)} />
-              <Fun k="Decisiveness score" v={(g.ctxMs.maps ?? 0) > 120000 ? '404' : 'Suspiciously high'} />
-            </div>
-            {ctxs.length > 0 && <ChartCard title="Share of play time"><Donut center={fmtDur(ctxTot)} data={ctxs.slice(0, 6).map(([k, v], i) => ({ label: ({ title: 'Title', maps: 'Map Select', almanac: 'Encyclopedia', arcade: 'Arcade', challenges: 'Challenge menu', campaign: 'Campaign', daily: 'Daily', challenge: 'Challenges' } as Record<string, string>)[k] ?? k, value: Math.round(v / 1000), color: PALETTE[i] }))} /></ChartCard>}
-            {ctxs.map(([k, v]) => <div key={k} className="st-bar"><span>{({ title: 'Title screen', maps: 'Map Select', almanac: 'Encyclopedia', arcade: 'Arcade', challenges: 'Challenge menu', campaign: 'Campaign', daily: 'Daily', challenge: 'Challenges' } as Record<string, string>)[k] ?? k}</span><i><u style={{ width: `${(v / ctxTot) * 100}%` }} /></i><em>{fmtDur(v)}</em></div>)}
-          </Sec>
+          <Sec icon="🎈" title="Lifetime" sub="Everything you have popped, built and bought"><div className="st-grid">
+            <Row k="Balloons popped" v={(p.pops ?? 0).toLocaleString()} />
+            <Row k="Towers placed" v={(p.tPlaced ?? 0).toLocaleString()} />
+            <Row k="Upgrades bought" v={(p.upgrades ?? 0).toLocaleString()} />
+            <Row k="Towers sold" v={(p.sells ?? 0).toLocaleString()} />
+            <Row k="Hints opened" v={(p.hints ?? 0).toLocaleString()} />
+            <Row k="Arcade pops" v={g.arcadePops.toLocaleString()} />
+            <Fun k="Balloon families displaced" v={n(pops / 40)} />
+            <Fun k="Total party balloon helium wasted" v={`${n(pops * 0.0017, 2)} gallons`} />
+            <Fun k="Therapy sessions balloons need" v={n(pops / 220)} />
+            <Fun k="Towers with names (given by you)" v="0. You monster." />
+            <Fun k="Money laundered through upgrades" v={`$${n(ups * 340 + placed * 220)}`} />
+            <Fun k="Regret from selling a tower" v={sells ? `${n(sells * 1.3)} sighs` : 'Untested'} />
+            <Fun k="Hints ignored, then reopened" v={n(hints * 0.6)} />
+            <Fun k="Squirrels disappointed" v={n(placed / 90 + 1)} />
+          </div></Sec>
+
+          <Sec icon="⏱" title="Playing" sub="How long you have been at this"><ChartCard title="Minutes played, last 14 days" note="today in gold"><Columns data={last14} fmt={(v) => `${Math.round(v)}m`} /></ChartCard><div className="st-grid">
+            <Row k="Times launched" v={g.launches} />
+            <Row k="Total play time" v={fmtDur(g.totalMs)} />
+            <Row k="This session" v={fmtDur(gstats.sessionMs())} />
+            <Row k="Longest session" v={fmtDur(g.longestSession)} />
+            <Row k="Avg session" v={g.sessions ? fmtDur(g.totalMs / g.sessions) : '–'} />
+            <Row k="Today" v={fmtDur(today)} />
+            <Row k="Last 7 days" v={fmtDur(week)} />
+            <Row k="Days played" v={days} />
+            <Row k="First played" v={g.first ? new Date(g.first).toLocaleDateString() : '–'} />
+            <Row k="Longest run" v={fmtDur(g.longestRunMs)} />
+            <Fun k="Snacks you could have eaten instead" v={n(mins / 7)} />
+            <Fun k="Times you said 'one more round'" v={n(g.launches * 3 + mins / 11)} />
+            <Fun k="Productive hours sacrificed" v={n(hrs * 0.83)} />
+            <Fun k="Emails ignored (est.)" v={n(mins * 0.6)} />
+            <Fun k="Chair posture rating" v={hrs < 1 ? 'Fine' : hrs < 5 ? 'Shrimp' : 'Question mark'} />
+            <Fun k="Eye blinks skipped" v={n(mins * 9)} />
+          </div><p className="muted st-note">Time only counts while the game is open and you are playing.</p></Sec>
 
           <Sec icon="🕹" title="Arcade" sub="Every arcade game you have finished">{arcs.length > 0 && <div className="sc-pair"><ChartCard title="Time per game"><HBars fmt={fmtDur} data={arcs.slice(0, 6).map((a) => ({ label: a.name, value: g.arcade[a.id].ms }))} /></ChartCard><ChartCard title="Plays per game"><HBars data={[...arcs].sort((a, b) => g.arcade[b.id].plays - g.arcade[a.id].plays).slice(0, 6).map((a) => ({ label: a.name, value: g.arcade[a.id].plays }))} /></ChartCard></div>}
             <div className="st-grid st-funs">
@@ -191,6 +230,16 @@ export function StatsModal({ onClose }: { onClose: () => void }) {
               <Fun k="Prize plushies won" v="0 (the claw is rigged)" />
             </div>
             {arcs.length ? arcs.slice(0, 16).map((a) => { const s = g.arcade[a.id]; return <Row key={a.id} k={a.name} v={`${s.plays} plays · ${fmtDur(s.ms)} · avg ${Math.round(s.scoreSum / s.plays)} · best ${s.best}${s.pops ? ` · ${s.pops} pops` : ''}`} />; }) : <p className="muted">No arcade games finished yet.</p>}
+          </Sec>
+
+          <Sec icon="🧭" title="Where your time goes" sub="Time spent in each part of the game">
+            <div className="st-grid st-funs">
+              <Fun k="Time spent staring at menus" v={fmtDur((g.ctxMs.maps ?? 0) + (g.ctxMs.title ?? 0) + (g.ctxMs.almanac ?? 0))} />
+              <Fun k="Time 'just checking' the Encyclopedia" v={fmtDur(g.ctxMs.almanac ?? 0)} />
+              <Fun k="Decisiveness score" v={(g.ctxMs.maps ?? 0) > 120000 ? '404' : 'Suspiciously high'} />
+            </div>
+            {ctxs.length > 0 && <ChartCard title="Share of play time"><Donut center={fmtDur(ctxTot)} data={ctxs.slice(0, 6).map(([k, v], i) => ({ label: ({ title: 'Title', maps: 'Map Select', almanac: 'Encyclopedia', arcade: 'Arcade', challenges: 'Challenge menu', campaign: 'Campaign', daily: 'Daily', challenge: 'Challenges' } as Record<string, string>)[k] ?? k, value: Math.round(v / 1000), color: PALETTE[i] }))} /></ChartCard>}
+            {ctxs.map(([k, v]) => <div key={k} className="st-bar"><span>{({ title: 'Title screen', maps: 'Map Select', almanac: 'Encyclopedia', arcade: 'Arcade', challenges: 'Challenge menu', campaign: 'Campaign', daily: 'Daily', challenge: 'Challenges' } as Record<string, string>)[k] ?? k}</span><i><u style={{ width: `${(v / ctxTot) * 100}%` }} /></i><em>{fmtDur(v)}</em></div>)}
           </Sec>
 
           <Sec icon="🌙" title="Habits" sub="When you play">
@@ -205,7 +254,6 @@ export function StatsModal({ onClose }: { onClose: () => void }) {
             <ChartCard title="Minutes by hour of day"><Columns color="#8fe3ff" height={70} data={g.hourMs.map((v, h) => ({ label: h % 6 === 0 ? hr(h) : '', value: v / 60000, tip: `${hr(h)}: ${fmtDur(v)}` }))} /></ChartCard>
             <ChartCard title="Minutes by day of week"><Columns color="#ffd23a" height={70} data={g.dowMs.map((v, d) => ({ label: DOW[d], value: v / 60000, tip: `${DOW[d]}: ${fmtDur(v)}` }))} /></ChartCard>
           </Sec>
-
 
           <Sec icon="🔬" title="Wild records" sub="Odd numbers, all of them real">
             <div className="sc-wows">
@@ -234,24 +282,7 @@ export function StatsModal({ onClose }: { onClose: () => void }) {
               <Fun k="Average shots per pop" v={pops ? n((p.shots ?? 0) / pops, 2) : '–'} />
             </div>
           </Sec>
-
-          <Sec icon="🎈" title="Lifetime" sub="Everything you have popped, built and bought"><div className="st-grid">
-            <Row k="Balloons popped" v={(p.pops ?? 0).toLocaleString()} />
-            <Row k="Towers placed" v={(p.tPlaced ?? 0).toLocaleString()} />
-            <Row k="Upgrades bought" v={(p.upgrades ?? 0).toLocaleString()} />
-            <Row k="Towers sold" v={(p.sells ?? 0).toLocaleString()} />
-            <Row k="Hints opened" v={(p.hints ?? 0).toLocaleString()} />
-            <Row k="Arcade pops" v={g.arcadePops.toLocaleString()} />
-            <Fun k="Balloon families displaced" v={n(pops / 40)} />
-            <Fun k="Total party balloon helium wasted" v={`${n(pops * 0.0017, 2)} gallons`} />
-            <Fun k="Therapy sessions balloons need" v={n(pops / 220)} />
-            <Fun k="Towers with names (given by you)" v="0. You monster." />
-            <Fun k="Money laundered through upgrades" v={`$${n(ups * 340 + placed * 220)}`} />
-            <Fun k="Regret from selling a tower" v={sells ? `${n(sells * 1.3)} sighs` : 'Untested'} />
-            <Fun k="Hints ignored, then reopened" v={n(hints * 0.6)} />
-            <Fun k="Squirrels disappointed" v={n(placed / 90 + 1)} />
-          </div></Sec>
-          <div className="st-foot"><ResetStatsBtn label="Reset all gameplay stats" onConfirm={() => gstats.reset()} /><small>Clears every map, challenge and arcade stat on this screen. Trophies and high scores are reset separately under Trophies.</small></div>
+          <div className="st-foot"><ResetStatsBtn label="Reset All Gameplay Stats" onConfirm={() => gstats.reset()} /><small>Clears every map, challenge and arcade stat on this screen. Trophies and high scores are reset separately under Trophies.</small></div>
         </div>
       </div>
     </div>

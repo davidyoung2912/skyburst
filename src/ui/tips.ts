@@ -104,7 +104,7 @@ export function statTip(stat: string): string | undefined {
   return undefined;
 }
 
-interface Item { id: string; modal: boolean }
+interface Item { id: string; modal: boolean; force?: boolean }
 let queue: Item[] = [];
 let active: Item | null = null;
 let timer = 0;
@@ -115,7 +115,7 @@ function pump() {
   if (active) return;
   while (queue.length && (!progress.tipsOff() || queue[0].id.startsWith('r:'))) {
     const it = queue.shift()!;
-    if (progress.tipSeen(it.id) || !tipDef(it.id)) continue;
+    if ((!it.force && progress.tipSeen(it.id)) || !tipDef(it.id)) continue;
     active = it; progress.tipMark(it.id); audio.play('tick');
     break;
   }
@@ -133,6 +133,11 @@ export const tips = {
     if ((progress.tipsOff() && !id.startsWith('r:')) || progress.tipSeen(id) || !tipDef(id)) return;
     if (active?.id === id || queue.some((q) => q.id === id)) return;
     queue.push({ id, modal }); pump();
+  },
+  /** Show a card again on request (the help button), even if it has been seen before. */
+  replay(id: string, modal = false) {
+    if (!tipDef(id) || active?.id === id || queue.some((q) => q.id === id)) return;
+    queue.push({ id, modal, force: true }); pump();
   },
   dismiss() { if (!active) return; active = null; emit(); clearTimeout(timer); timer = window.setTimeout(pump, 260); },
   skipAll() { progress.setTipsOff(true); queue = []; tips.dismiss(); },

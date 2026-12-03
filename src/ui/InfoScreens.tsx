@@ -46,7 +46,7 @@ export function InfoScreen({ kind, focus, onBack, onPractice, onGo }: { kind: 'g
   const pager = usePager(root, kind === 'guide' ? guideGroup : kind === 'td' ? tdGroup : null, order, [kind]);
   return (
     <div className="almanac amb-host" ref={root}>
-      <AmbientBg kind="almanac" />
+      <AmbientBg kind={kind} />
       <header className="maps-head">
         <button className="icon-btn" onClick={onBack} aria-label="Back"><Back /></button>
         <Ai k={kind === 'guide' ? 'tHow' : kind === 'td' ? 'tTd' : 'tHist'} size={44} />

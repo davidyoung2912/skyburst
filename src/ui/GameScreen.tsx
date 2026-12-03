@@ -46,7 +46,6 @@ import { HERO_BY_ID, HERO_LIST, heroNextAt, heroPrevAt, isHero } from '../game/h
 import { canUpgrade, CATEGORIES, computeStats, TOWER_LIST, TOWERS, upAt } from '../game/towers';
 import { Category, CUSTOM_BASE, Difficulty, isCampaignMap, isLargeMap, TargetMode } from '../game/types';
 import { lenRounds, MapLength } from '../game/maps';
-import { ResetGameButton } from './ResetGame';
 import { RunToast } from './RunToast';
 import { EvtDrag } from './EvtDrag';
 import { useSwipeClose } from './useSwipeClose';
@@ -1358,7 +1357,6 @@ export function GameScreen({ mapIdx, diff, data, update, onQuit, onRestart, onNe
                 </div>
               )}
               <button className="btn btn-ghost" onClick={onQuit}><Ai k="exit" />{chal ? 'Quit to Challenges' : 'Quit to Maps'}</button>
-              <ResetGameButton />
               </div>
             </div>
           </div>
@@ -1503,7 +1501,7 @@ function BalloonPanel({ b, onClose, pin, top, onCounter, counterState }: { b: Ba
       <UnitInfo art={balloonIcon(d.id, 96)} balloonId={d.id} name={d.name} counterId={d.id} onCounter={onCounter} counterState={counterState} onClose={onClose} pin={pin} top={top} desc={d.desc} intel={balloonIntel(d)} subColor="#ffe066"
         sub={`${cls} · Power ${d.rbe.toLocaleString()}`}
         tags={<><i>HP {Math.ceil(b.hp)} / {b.maxHp}</i><i>Speed {d.speed}×</i>{d.immune.map((im) => <i key={im} className="t-imm">No {im}</i>)}{live.map((l) => <i key={l} className="t-camo">{l}</i>)}</>} />
-      <div className="bal-hp"><i style={{ width: `${Math.max(0, Math.min(1, b.hp / b.maxHp)) * 100}%` }} /></div>
+      <div className="bal-hp-row"><span>HP</span><div className="bal-hp"><i style={{ width: `${Math.max(0, Math.min(1, b.hp / b.maxHp)) * 100}%`, background: `hsl(${Math.round(Math.max(0, Math.min(1, b.hp / b.maxHp)) * 120)} 85% 56%)` }} /></div></div>
       {d.children.length > 0 && <p className="ui-note">Pops into {d.children.length}× {BALLOON_LIST.find((x) => x.id === d.children[0])?.name ?? d.children[0]}.</p>}
     </div>
   );

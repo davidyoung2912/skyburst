@@ -91,6 +91,8 @@ type Listener = () => void;
 
 
 // ── round-start checkpoint: a cycle-safe deep copy of the run state ──
+/** The combo bonus stops growing at this streak length (the streak itself keeps counting). */
+const COMBO_PAY_CAP = 30;
 const CK_SKIP = new Set(['notices', 'noteId', 'ghost', 'reloc', 'lastPlace', 'previewRange', 'calm', 'cbSafe', 'combo', 'comboT', 'bossT', 'bossName', 'bannerT', 'bannerText', 'bannerSub', 'bannerCol', 'lastBlast', 'aim', 'hitStopT', 'autoPending', 'cheerBusy', 'listeners', 'map', 'schedule', 'diff', 'mods', 'onTip', 'onRoundEnd', 'checkpoint', 'goalOffer', 'goalResult', 'goalsOn', 'grid', 'tmp', 'tmp2', 'moments', 'storm', 'glitch', 'fork', 'bossWarn', 'momT', 'glitchT', 'heroWinT', 'rescueT', 'forkT', 'twist', 'twistSpd', 'bossWarnRound', 'slowT', 'autoT', 'momentsOn', 'momUid', 'momCool', 'momOff', 'momGap', 'raidMul', 'streak', 'rocks', 'mood', 'moodT', 'bountyLine', 'bountyT', 'escortLine', 'escortT', 'escortAt', 'rally', 'flare', 'flareT', 'chain', 'chainT', 'merchantT', 'merchant', 'roundCombo', 'fcKind', 'fcT']);
 const CK_TRANSIENT = ['balloons', 'projs', 'lobs', 'strikes', 'particles', 'rings', 'beams', 'bolts', 'texts', 'vortices', 'clouds', 'chainQ', 'tethers', 'fields', 'rollers', 'nets', 'storms', 'magnets', 'meteors', 'fxQueue', 'zones'];
 function deepCopy<T>(v: T, memo: Map<any, any> = new Map()): T {
@@ -2024,7 +2026,7 @@ export class Game {
   forecastAhead(ahead = 0): Forecast | null { return this.momentsOn && !this.momOff.has('forecast') ? forecastFor(this.round + 1 + ahead, this.map.idx + this.waveSet, this.total) : null; }
   twistAhead(ahead = 0): Twist | null { return this.momentsOn && !this.momOff.has('twist') ? twistFor(this.round + 1 + ahead, this.map.idx + this.waveSet, this.total) : null; }
   private comboReward(x: number, y: number) {
-    const n = this.combo, amt = Math.round((n * 3 + this.round * 2) * this.rewardMul);
+    const n = this.combo, amt = Math.round((Math.min(n, COMBO_PAY_CAP) * 3 + this.round * 2) * this.rewardMul);
     this.cash += amt; this.text(x, y - 52, 'COMBO BONUS +$' + amt, '#ffd23a', 17);
     if (n >= 30) {
       let k = 0; for (const t of this.towers) { if (t.abilityCd > 0) { t.abilityCd = Math.max(0, t.abilityCd - 6); k++; } if (t.ab2Cd > 0) { t.ab2Cd = Math.max(0, t.ab2Cd - 6); k++; } }
