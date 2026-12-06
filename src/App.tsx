@@ -26,7 +26,7 @@ import { LARGE_MAPS } from './game/maps';
 import { CUSTOM_BASE } from './game/types';
 import type { ChalRun } from './ui/GameScreen';
 
-type Screen = { id: 'title' } | { id: 'story'; ch?: number } | { id: 'maps'; tab?: number } | { id: 'editor'; mapId?: number; theme?: number } | { id: 'almanac' } | { id: 'guide'; focus?: string } | { id: 'td' } | { id: 'history' } | { id: 'arcade' } | { id: 'challenges' } | { id: 'game'; from?: Screen; story?: boolean; map: number; diff: Difficulty['id']; key: number; wild?: string; daily?: string; mode?: PlayMode; waveSet?: number; chal?: ChalRun; len?: MapLength; preset?: { rule?: string; enemy?: string; ids?: string[] }; practice?: boolean };
+type Screen = { id: 'title' } | { id: 'story'; ch?: number } | { id: 'maps'; tab?: number } | { id: 'editor'; mapId?: number; theme?: number } | { id: 'almanac' } | { id: 'guide'; focus?: string } | { id: 'td' } | { id: 'history' } | { id: 'arcade' } | { id: 'challenges' } | { id: 'game'; from?: Screen; story?: boolean; map: number; diff: Difficulty['id']; key: number; wild?: string; daily?: string; mode?: PlayMode; waveSet?: number; chal?: ChalRun; len?: MapLength; preset?: { rule?: string; enemy?: string; ids?: string[] }; practice?: boolean; load?: import('./game/roundsave').RoundSave };
 
 export default function App() {
   const [booted, setBooted] = useState(false);
@@ -66,12 +66,12 @@ export default function App() {
       <div className="screen" key={screen.id}>
       {screen.id === 'title' && <Title data={data} update={update} onPlay={() => go({ id: 'maps' })} onAlmanac={() => go({ id: 'almanac' })} onGuide={() => go({ id: 'guide' })} onPractice={() => go({ id: 'game', map: 0, diff: 'easy', key: Date.now(), len: 'quick', practice: true, from: screen })} onStory={() => go({ id: 'story' })} onTd={() => go({ id: 'td' })} onHistory={() => go({ id: 'history' })} onArcade={() => go({ id: 'arcade' })} onChallenge={() => go({ id: 'challenges' })}
         onDaily={(wild?: string) => { const d = dailyChallenge(); go({ id: 'game', map: d.map, diff: d.diff, key: Date.now(), daily: d.date, waveSet: d.waveSet, wild }); }} />}
-      {screen.id === 'story' && <StoryScreen data={data} update={update} focus={screen.ch} onBack={() => go({ id: 'title' })} onStart={(map, diff) => go({ id: 'game', map, diff, key: Date.now(), story: true })} />}
+      {screen.id === 'story' && <StoryScreen data={data} update={update} focus={screen.ch} onLoad={(s) => go({ id: 'game', map: s.map, diff: s.diff, key: Date.now(), waveSet: s.waveSet, story: true, load: s })} onBack={() => go({ id: 'title' })} onStart={(map, diff) => go({ id: 'game', map, diff, key: Date.now(), story: true })} />}
       {screen.id === 'challenges' && <ChallengeScreen data={data} update={update} onBack={() => go({ id: 'title' })} onStart={(map, diff, waveSet, chal) => go({ id: 'game', map, diff, key: Date.now(), waveSet, chal })} />}
       {(screen.id === 'guide' || screen.id === 'td' || screen.id === 'history') && <InfoScreen onPractice={() => go({ id: 'game', map: 0, diff: 'easy', key: Date.now(), len: 'quick', practice: true, from: screen })} onGo={(d) => go({ id: d } as any)} kind={screen.id} focus={screen.id === 'guide' ? screen.focus : undefined} onBack={() => go({ id: 'title' })} />}
       {screen.id === 'arcade' && <ArcadeScreen onBack={() => go({ id: 'title' })} />}
       {screen.id === 'editor' && <MapEditor mapId={screen.mapId} theme={screen.theme} onBack={() => go({ id: 'maps', tab: 10 })} onTest={(id) => go({ id: 'game', map: id, diff: 'easy', key: Date.now(), len: 'quick', practice: true, from: screen })} />}
-      {screen.id === 'maps' && <MapSelect initialTab={screen.tab} onEditor={(mapId, theme) => go({ id: 'editor', mapId, theme })} data={data} update={update} onBack={() => go({ id: 'title' })} onStart={(map, diff, len, mode) => go({ id: 'game', map, diff, key: Date.now(), len, mode })}
+      {screen.id === 'maps' && <MapSelect initialTab={screen.tab} onLoad={(s) => go({ id: 'game', map: s.map, diff: s.diff, key: Date.now(), len: s.len, mode: s.mode, waveSet: s.waveSet, load: s })} onEditor={(mapId, theme) => go({ id: 'editor', mapId, theme })} data={data} update={update} onBack={() => go({ id: 'title' })} onStart={(map, diff, len, mode) => go({ id: 'game', map, diff, key: Date.now(), len, mode })}
         onCode={(rc) => { if ((data.mapSet ?? 0) !== rc.mapSet) update((s) => ({ ...s, mapSet: rc.mapSet })); go({ id: 'game', map: rc.map, diff: rc.diff, key: Date.now(), len: rc.len, mode: rc.mode, waveSet: rc.waveSet, preset: { rule: rc.rule, enemy: rc.enemy, ids: rc.ids } }); }} />}
       {screen.id === 'almanac' && <Almanac onBack={() => go({ id: 'title' })} />}
       {screen.id === 'game' && (
@@ -86,6 +86,7 @@ export default function App() {
           mode={screen.mode}
           preset={screen.preset}
           practice={screen.practice}
+          loadSave={screen.load}
           story={screen.story}
           waveOverride={screen.waveSet}
           data={data}

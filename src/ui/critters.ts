@@ -26,7 +26,11 @@ const ridge = (lane: number, px: number, H: number) => lane === 0
   ? H - H * 0.05 - Math.sin(px * 0.006 + 4) * 14 - Math.sin(px * 0.017 + 8) * 5.6
   : H - H * 0.13 - Math.sin(px * 0.006 + 2.4) * 22 - Math.sin(px * 0.017 + 4.8) * 8.8;
 
+/** Animals are drawn this many times bigger than their base size. */
+const BIG = 1.9;
+
 export class Critters {
+  private H = 0;
   private an: An[] = [];
   private bf: Bf[] = [];
   private W = 0;
@@ -37,7 +41,7 @@ export class Critters {
     return { k, x: fromEdge ? (dir > 0 ? -30 : W + 30) : rnd(30, W - 30), dir, state: R() < 0.4 ? 'rest' : 'go', t: rnd(1, 5), hop: 0, lane, ph: R() * 6, sc: lane ? 0.72 : 1 };
   }
   update(dt: number, W: number, H: number) {
-    this.W = W;
+    this.W = W; this.H = H;
     if (!this.an.length) for (let i = 0; i < this.nAnimals; i++) this.an.push(this.spawn(W, false));
     if (!this.bf.length) for (let i = 0; i < this.nButterflies; i++) { const c = BF_COL[i % BF_COL.length]; this.bf.push({ x: rnd(0, W), y: rnd(H * 0.5, H * 0.85), a: R() * 6.28, v: rnd(26, 52), ph: R() * 6, col: c[0], col2: c[1], turn: 0, rest: 0, sc: rnd(0.8, 1.3) }); }
     for (let i = 0; i < this.an.length; i++) {
@@ -66,12 +70,20 @@ export class Critters {
       if (R() < 0.0015) b.rest = rnd(0.6, 1.8);
     }
   }
+  /** Pops the animal under a tap (if any): it is replaced by a fresh one from the screen edge and its spot is returned. */
+  hit(px: number, py: number): { x: number; y: number; sz: number } | null {
+    for (let i = this.an.length - 1; i >= 0; i--) {
+      const a = this.an[i], sz = a.k.s * a.sc * BIG, cy = ridge(a.lane, a.x, this.H) + 3 - sz * 0.4;
+      if (Math.hypot(px - a.x, py - cy) < sz * 0.65) { this.an[i] = this.spawn(this.W, true); return { x: a.x, y: cy, sz }; }
+    }
+    return null;
+  }
   draw(x: C, t: number, H: number, ground: number, air: number) {
     if (ground > 0.02) {
       x.save(); x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.globalAlpha = ground;
       for (const lane of [1, 0]) for (const a of this.an) {
         if (a.lane !== lane) continue;
-        const sz = a.k.s * a.sc, gy = ridge(lane, a.x, H) + 3, hopK = a.k.mv === 'hop' && a.state === 'go' ? Math.sin(a.hop * Math.PI) : 0;
+        const sz = a.k.s * a.sc * BIG, gy = ridge(lane, a.x, H) + 3, hopK = a.k.mv === 'hop' && a.state === 'go' ? Math.sin(a.hop * Math.PI) : 0;
         const bob = a.k.mv === 'walk' && a.state === 'go' ? Math.abs(Math.sin(a.ph * 9)) * 2.4 : 0;
         const slope = Math.atan2(ridge(lane, a.x + 6, H) - ridge(lane, a.x - 6, H), 12);
         x.save(); x.translate(a.x, gy - hopK * sz * 0.9 - bob);

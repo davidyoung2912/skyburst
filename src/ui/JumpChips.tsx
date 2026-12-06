@@ -45,7 +45,7 @@ export function AutoJump({ host, deps, group, min = 3 }: { host: React.RefObject
         for (const ev of ['wheel', 'touchstart', 'pointerdown', 'keydown']) el?.addEventListener(ev, unlock, { passive: true });
       }
       const hs = heads();
-      const labels = hs.length >= min ? hs.map((h) => (h.childNodes[0]?.textContent ?? '').trim()) : [];
+      const labels = hs.length >= min ? hs.map((h) => { const c = h.cloneNode(true) as HTMLElement; c.querySelectorAll('small').forEach((s) => s.remove()); return (c.textContent ?? '').replace(/\s+/g, ' ').trim(); }) : [];
       setItems((old) => (old.length === labels.length && old.every((o, i) => o.label === labels[i]) ? old : labels.map((l, i) => ({ id: String(i), label: l }))));
     };
     const later = () => { clearTimeout(t); t = window.setTimeout(collect, 80); };
@@ -66,9 +66,9 @@ export function AutoJump({ host, deps, group, min = 3 }: { host: React.RefObject
     return (
       <>
         <JumpChips cls="meta" items={gs.map((g) => ({ id: g, label: g }))} on={gs.indexOf(cur)} onPick={(k) => go(items.findIndex((x) => group(x.label) === gs[k]))} />
-        {sub.length > 1 && <JumpChips cls="sub" items={sub.map((o) => ({ ...o.x, label: o.x.label.replace(/^(Balloons|Towers): /, '') }))} on={sub.findIndex((o) => o.i === on)} onPick={(k) => go(sub[k].i)} />}
+        {sub.length > 1 && <JumpChips cls="sub" items={sub.map((o) => ({ ...o.x, label: o.x.label.replace(/^(Balloons|Towers):\s*/, '') }))} on={sub.findIndex((o) => o.i === on)} onPick={(k) => go(sub[k].i)} />}
       </>
     );
   }
-  return <JumpChips items={items.map((x) => ({ ...x, label: x.label.replace(/^(Balloons|Towers): /, '') }))} on={on} onPick={go} />;
+  return <JumpChips items={items.map((x) => ({ ...x, label: x.label.replace(/^(Balloons|Towers):\s*/, '') }))} on={on} onPick={go} />;
 }

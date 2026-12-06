@@ -207,14 +207,9 @@ export function Toasts() {
   // tell the in-game banners how tall the trophy toasts are, so they sit below them and glide up as each closes
   useLayoutEffect(() => { const h = root.current?.offsetHeight ?? 0; document.documentElement.style.setProperty('--toasts-h', h ? h + 8 + 'px' : '0px'); });
   useEffect(() => progress.onToast((t) => {
-    if (shown.current < 3) { launch(t); return; }
-    const q = queue.current;
-    if (q.length >= 4) {
-      // too many at once: fold the rest into one summary toast
-      const last = q[q.length - 1];
-      if (last.group === '__more') { const n = Number(last.desc) + 1; last.desc = String(n); last.title = `+${n} more trophies!`; }
-      else q.push({ id: Date.now() + Math.random(), title: '+1 more trophies!', desc: '1', tier: 'silver', group: '__more' });
-    } else q.push(t);
+    // one toast at a time: the rest wait their turn, each getting its own full timeout
+    if (shown.current < 1) { launch(t); return; }
+    queue.current.push(t);
     bump((n) => n + 1);
   }), []); // eslint-disable-line
 
@@ -239,7 +234,7 @@ export function Toasts() {
             </div>
           );
         })}
-        {queue.current.length > 0 && <div className="toast-more" onClick={() => { queue.current = []; bump((n) => n + 1); }}>+{queue.current.length} more trophies waiting…</div>}
+        {queue.current.length > 0 && <div className="toast-more">+{queue.current.length} more trophies waiting…</div>}
       </div>
     </>
   );

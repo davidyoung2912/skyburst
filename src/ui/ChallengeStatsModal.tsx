@@ -80,7 +80,7 @@ export function ChallengeStatsModal({ onClose }: { onClose: () => void }) {
             </div>
           </Sec>
 
-          <Sec icon="🪜" title="Ladder progress" sub="Stars and rungs cleared">
+          <Sec icon="🪜" title="Ladder Progress" sub="Stars and rungs cleared">
             <div className="sc-pair">
               <ChartCard title="Rungs by stars"><Donut center={`${stars}`} sub="stars" data={[{ label: 'Untouched', value: starCount[0], color: '#4a5488' }, { label: '1 star', value: starCount[1], color: '#ffd23a' }, { label: '2 stars', value: starCount[2], color: '#ff9a4a' }, { label: '3 stars', value: starCount[3], color: '#7be39a' }]} /></ChartCard>
               <ChartCard title="Run outcomes"><Donut center={String(runs)} sub="attempts" data={[{ label: 'Won', value: wins, color: '#7be39a' }, { label: 'Lost', value: losses, color: '#ff7a8a' }, { label: 'Abandoned', value: ab, color: '#8a93b8' }, ...(runs - wins - losses - ab > 0 ? [{ label: 'Unfinished', value: runs - wins - losses - ab, color: '#5b6590' }] : [])]} /></ChartCard>
@@ -97,7 +97,7 @@ export function ChallengeStatsModal({ onClose }: { onClose: () => void }) {
             </div>
           </Sec>
 
-          <Sec icon="🎚" title="By difficulty" sub="Ladder rungs on each difficulty">
+          <Sec icon="🎚" title="Difficulties" sub="Ladder rungs on each difficulty">
             <div className="sc-pair">
               <ChartCard title="Stars earned"><HBars max={Math.max(1, ...byDiff.map((x) => x.total * 3))} data={byDiff.map((x) => ({ label: x.d.name, value: x.stars, color: x.d.color, sub: `of ${x.total * 3}` }))} /></ChartCard>
               <ChartCard title="Win rate"><HBars max={100} fmt={(v) => `${Math.round(v)}%`} data={byDiff.map((x) => ({ label: x.d.name, value: x.fin ? (x.wins / x.fin) * 100 : 0, color: x.d.color }))} /></ChartCard>
@@ -107,7 +107,7 @@ export function ChallengeStatsModal({ onClose }: { onClose: () => void }) {
             </div>
           </Sec>
 
-          <Sec icon="🎮" title="By challenge type" sub="Ladder, Weekly Gauntlet and Perk Run">
+          <Sec icon="🎮" title="Challenge Types" sub="Ladder, Weekly Gauntlet and Perk Run">
             <ChartCard title="Attempts"><HBars data={kinds.map((x) => ({ label: x.name, value: x.v.runs, sub: `${pct(x.v.wins, x.v.runs)} won` }))} /></ChartCard>
             <div className="st-grid">
               {kinds.map((x) => <Row key={x.k} k={`${x.name}: attempts · wins · time`} v={`${x.v.runs} · ${x.v.wins} · ${fmtDur(x.v.ms)}`} />)}
@@ -142,7 +142,7 @@ export function ChallengeStatsModal({ onClose }: { onClose: () => void }) {
             </div>
           </Sec>
 
-          <Sec icon="🗼" title="Build & battle" sub="What you built and popped in challenges">
+          <Sec icon="🗼" title="Build & Battle" sub="What you built and popped in challenges">
             <div className="sc-pair">
               <ChartCard title="Towers used"><HBars data={topT.map(([k, v]) => ({ label: TOWERS[k]?.name ?? k, value: v }))} /></ChartCard>
               <ChartCard title="Most popped"><HBars fmt={(v) => Math.round(v).toLocaleString()} data={topP.map(([k, v]) => ({ label: BALLOONS[k]?.name ?? k, value: v }))} /></ChartCard>
@@ -168,7 +168,7 @@ export function ChallengeStatsModal({ onClose }: { onClose: () => void }) {
             <p className="muted st-note">{hist.length ? `Attempts in the last 7 days: ${hist.filter((h) => h.t > now - 7 * DAY).length}.` : 'Take on a challenge to see recent attempts here.'}</p>
           </Sec>
 
-          <Sec icon="🧮" title="Fun numbers" sub="Not entirely serious">
+          <Sec icon="🧮" title="Fun Numbers" sub="Not entirely serious">
             <div className="st-grid">
               <Fun k="Balloon families displaced" v={n(pops / 40)} />
               <Fun k="Rungs of the ladder you have stared at" v={n(runs * 1.7)} />

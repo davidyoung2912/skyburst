@@ -71,7 +71,7 @@ export function ArcadeStatsModal({ onClose }: { onClose: () => void }) {
             </div>
           </Sec>
 
-          <Sec icon="🕹" title="By game" sub="Plays, time and pops for each game">
+          <Sec icon="🕹" title="Games" sub="Plays, time and pops for each game">
             <div className="sc-pair">
               <ChartCard title="Plays"><HBars data={played.sort((p, q) => q.plays - p.plays).slice(0, 10).map((x) => ({ label: x.a.name, value: x.plays }))} /></ChartCard>
               <ChartCard title="Time" note="where the minutes went"><HBars fmt={fmtDur} data={[...played].sort((p, q) => q.ms - p.ms).slice(0, 10).map((x) => ({ label: x.a.name, value: x.ms }))} /></ChartCard>
@@ -89,7 +89,7 @@ export function ArcadeStatsModal({ onClose }: { onClose: () => void }) {
             </div>
           </Sec>
 
-          <Sec icon="🎚" title="By level" sub="Easy to Expert">
+          <Sec icon="🎚" title="Levels" sub="Easy to Expert">
             <div className="sc-pair">
               <ChartCard title="Plays by level"><Donut center={String(plays)} sub="plays" data={lv.map((x) => ({ label: x.L.name, value: x.plays, color: x.L.color }))} /></ChartCard>
               <ChartCard title="Games tried"><HBars max={100} fmt={(v) => `${Math.round(v)}%`} data={lv.map((x) => ({ label: x.L.name, value: x.total ? (x.games / x.total) * 100 : 0, color: x.L.color, sub: `${x.games}/${x.total}` }))} /></ChartCard>

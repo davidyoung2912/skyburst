@@ -58,6 +58,7 @@ import { computeHint, Hint } from '../game/hint';
 import { effectiveTowerIds, effectiveUpgradePaths, OnScreen } from '../game/intel';
 import { progress } from './progress';
 import { PracticeChecklist } from './Practice';
+import { roundSaves, RoundSave } from '../game/roundsave';
 import { goalText, Goal, Mods, modChips, PERKS, TWIST_BY_ID, weeklyScore } from '../game/challenges';
 
 export interface ChalRun { kind: 'ladder' | 'weekly' | 'run' | 'custom'; ghost?: import('../game/sharecode').Ghost; id: string; title: string; mods: Mods; goals?: [Goal, Goal]; weekKey?: string; twists?: string[]; variant?: string; }
@@ -65,7 +66,7 @@ export interface ChalRun { kind: 'ladder' | 'weekly' | 'run' | 'custom'; ghost?:
 interface Props {
   mapIdx: number; diff: Difficulty['id']; data: Save; update: (f: (s: Save) => Save) => void;
   onQuit: () => void; onRestart: () => void; onNext: () => void;
-  daily?: string; wild?: string; waveOverride?: number; chal?: ChalRun; len?: MapLength; mode?: PlayMode; preset?: { rule?: string; enemy?: string; ids?: string[] }; practice?: boolean; story?: boolean;
+  daily?: string; wild?: string; waveOverride?: number; chal?: ChalRun; len?: MapLength; mode?: PlayMode; preset?: { rule?: string; enemy?: string; ids?: string[] }; practice?: boolean; story?: boolean; loadSave?: RoundSave;
 }
 
 const PATH_COLORS = ['#ffd23a', '#5affc8', '#ff6aff'];
@@ -95,7 +96,7 @@ function onScreenMix(game: Game): OnScreen[] {
 const BAD_KEY = 'skyburst-nobadround';
 const badMuted = () => { try { return localStorage.getItem(BAD_KEY) === '1'; } catch { return false; } };
 const setBadMuted = (v: boolean) => { try { if (v) localStorage.setItem(BAD_KEY, '1'); else localStorage.removeItem(BAD_KEY); } catch { /* ignore */ } };
-export function GameScreen({ mapIdx, diff, data, update, onQuit, onRestart, onNext, daily, wild, waveOverride, chal, len, mode, preset, practice, story }: Props) {
+export function GameScreen({ mapIdx, diff, data, update, onQuit, onRestart, onNext, daily, wild, waveOverride, chal, len, mode, preset, practice, story, loadSave }: Props) {
   const dz = daily ? dailyChallenge(daily) : null;
   const [mission, setMission] = useState<Mission>(() => dz ? dailyMission(mapIdx, dz.rule, dz.enemy) : missionFor(mapIdx, chal ? 'classic' : mode ?? 'classic'));
   const waveSet = waveOverride ?? waveSetOf(data, mapIdx, diff);
@@ -108,6 +109,12 @@ export function GameScreen({ mapIdx, diff, data, update, onQuit, onRestart, onNe
     return g;
   }, [mapIdx, diff]);
   useMemo(() => { game.ghost = chal?.ghost ?? null; }, [game]); // eslint-disable-line
+  useMemo(() => { // a loaded save: rewind to the opening of the saved round, exactly like a round retry
+    if (!loadSave) return;
+    game.checkpoint = { round: loadSave.round, data: loadSave.data, obstacles: loadSave.obstacles };
+    game.retryRound();
+    game.say('Save loaded. Build, then press Start when you are ready to play round ' + loadSave.round + '.', 5);
+  }, [game]); // eslint-disable-line
   useMemo(() => { // campaign-only meta: Workshop perks and roster pacing
     if (chal || daily) return;
     applyPerks(game, data.shop ?? []);
@@ -1344,6 +1351,7 @@ export function GameScreen({ mapIdx, diff, data, update, onQuit, onRestart, onNe
               <div className="pm-actions">
               <button className="btn btn-ghost" onClick={() => { setBadMuted(!badOff); setBadOff(!badOff); }}><Ai k="help" />Round Prompt: {badOff ? 'off' : 'on'}</button>
               {!game.over && <button className="btn btn-ghost" disabled={!game.checkpoint} title={game.checkpoint ? 'Rewind to the start of this round' : 'Available once a round has started'} onClick={() => { if (!game.checkpoint) return; runEndSent.current = false; setMenu(false); if (game.retryRound()) gstats.runStart(chal?.kind ?? (daily ? 'daily' : 'campaign'), diff, mapIdx, chal?.id); }}><Ai k="undo" />{game.checkpoint ? `Restart Round ${game.checkpoint.round}` : 'Restart Round'}</button>}
+              {!chal && !daily && !practice && !preset && (!mode || mode === 'classic') && !game.over && <button className="btn btn-ghost" disabled={!game.checkpoint} title={game.checkpoint ? 'Save the start of this round and return to map select' : 'Available once a round has started'} onClick={() => { const c = game.checkpoint; if (!c) return; roundSaves.put({ map: mapIdx, diff, story: !!story, round: c.round, len, mode, waveSet, at: Date.now(), data: c.data, obstacles: c.obstacles }); onQuit(); }}><Ai k="copy" />{game.checkpoint ? `Save Round ${game.checkpoint.round} and Exit` : 'Save and Exit'}</button>}
               <button className="btn btn-ghost" onClick={onRestart}><Ai k="retry" />Restart Map</button>
               {daily ? null : !confirmShuffle ? (
                 <button className="btn btn-ghost" onClick={() => setConfirmShuffle(true)}><Ai k="shuffle" />New Waves…</button>

@@ -686,6 +686,12 @@ export class Game {
     this.emit();
     return true;
   }
+  /** Wipes every in-flight effect and tower animation so the board looks like it is waiting for the next round to start. */
+  private settleVisuals() {
+    for (const k of ['balloons', 'projs', 'lobs', 'strikes', 'particles', 'rings', 'beams', 'bolts', 'texts', 'vortices', 'clouds', 'chainQ', 'tethers', 'nets', 'storms', 'meteors', 'fxQueue', 'magnets']) { const a = (this as any)[k]; if (Array.isArray(a)) a.length = 0; }
+    for (const row of this.grid) row.length = 0;
+    for (const t of this.towers) { t.recoil = 0; t.flash = 0; t.anim = 0; t.barrageT = 0; t.overT = 0; }
+  }
   autoPending = false; cheerBusy = false;
   cheerFinished() { this.cheerBusy = false; this.doAuto(); }
   private doAuto() {
@@ -866,6 +872,7 @@ export class Game {
     this.spikes = this.spikes.filter((s) => s.life > 5);
     if (this.round === this.total && !this.freeplay) {
       this.over = 'win';
+      this.settleVisuals();   // the final round is done: quiet the board before the victory screen
       audio.play('win');
     } else if (this.autoNext > 0 && !this.auto) {
       this.autoT = this.autoNext + 2; this.say(`Next round starts in ${this.autoNext + 2} seconds. Tap Start to go sooner.`, 3);

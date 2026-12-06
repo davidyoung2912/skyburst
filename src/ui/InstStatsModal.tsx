@@ -117,7 +117,7 @@ export function InstStatsModal({ scope, onClose }: { scope: StatScope; onClose: 
         <Fun k="Local legend status" v={r.wins >= 5 ? 'Mayor' : r.wins ? 'Regular' : 'Tourist'} />
       </div>
     </Sec>
-    {scope.kind === 'map' && diffs.length > 0 && <Sec icon="🎚" title="By difficulty" sub="This map on each difficulty">
+    {scope.kind === 'map' && diffs.length > 0 && <Sec icon="🎚" title="Difficulties" sub="This map on each difficulty">
       <div className="sc-pair">
         <ChartCard title="Runs"><HBars data={diffs.map((d) => ({ label: d.name, value: r.byDiff[d.id].runs, color: d.color }))} /></ChartCard>
         <ChartCard title="Best round"><HBars data={diffs.map((d) => ({ label: d.name, value: r.byDiff[d.id].best, color: d.color }))} /></ChartCard>
@@ -127,7 +127,7 @@ export function InstStatsModal({ scope, onClose }: { scope: StatScope; onClose: 
         {diffs.map((d) => { const b = r.byDiff[d.id]; return <div key={d.id} className="st-tr"><span style={{ color: d.color }} className="st-dn"><DiffIcon id={d.id} size={24} />{d.name}</span><span>{b.runs}</span><span>{b.wins}</span><span>{b.best || '–'}</span><span>{b.ms ? fmtDur(b.ms) : '–'}</span></div>; })}
       </div>
     </Sec>}
-    <Sec icon="🗼" title="Build & battle" sub="What you built and what you popped here">
+    <Sec icon="🗼" title="Build & Battle" sub="What you built and what you popped here">
       <div className="sc-pair">
         {towerData.length > 0 && <ChartCard title="Towers placed"><HBars data={towerData} /></ChartCard>}
         {popData.length > 0 && <ChartCard title="Popped by balloon type"><HBars data={popData} fmt={(v) => v.toLocaleString()} /></ChartCard>}
@@ -148,7 +148,7 @@ export function InstStatsModal({ scope, onClose }: { scope: StatScope; onClose: 
         <Fun k="Regret from selling a tower" v={r.sells ? `${n(r.sells * 1.3)} sighs` : 'Untested'} />
       </div>
     </Sec>
-    {recent.length > 0 && <Sec icon="🧾" title="Recent runs" sub="Newest first">
+    {recent.length > 0 && <Sec icon="🧾" title="Recent Runs" sub="Newest first">
       <div className="st-table">
         <div className="st-th"><span>When</span><span>Result</span><span>Round</span><span>Time</span><span>Level</span></div>
         {[...recent].reverse().slice(0, 10).map((h, i) => <div key={i} className="st-tr"><span>{when(h.t)}</span><span style={{ color: h.o === 'w' ? '#7be39a' : h.o === 'l' ? '#ff7a8a' : '#8d96b8' }}>{OUT[h.o]}</span><span>{h.r}</span><span>{fmtDur(h.ms)}</span><span>{DIFFICULTIES.find((d) => d.id === h.d)?.name ?? h.d}</span></div>)}

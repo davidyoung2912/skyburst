@@ -13,13 +13,15 @@ import { Ai, DiffIcon } from './AnimIcons';
 import { Back, Star } from './icons';
 import { useDragScroll } from './dragScroll';
 
-interface Props { data: Save; update: (f: (s: Save) => Save) => void; onBack: () => void; onStart: (map: number, diff: Difficulty['id']) => void; focus?: number }
+interface Props { data: Save; update: (f: (s: Save) => Save) => void; onBack: () => void; onStart: (map: number, diff: Difficulty['id']) => void; onLoad?: (s: RoundSave) => void; focus?: number }
 
 const cleared = (d: Save, m: number) => (d.medals[m]?.length ?? 0) > 0;
 const heroIcon = (id: string, px: number) => { const h = HERO_BY_ID[id]; return h ? towerIcon(h.def, px) : ''; };
 
+import { roundSaves, RoundSave } from '../game/roundsave';
+
 /** Story mode: ten chapters over the fifty maps. Progress comes from the normal map medals. */
-export function StoryScreen({ data, update, onBack, onStart, focus }: Props) {
+export function StoryScreen({ data, update, onBack, onStart, onLoad, focus }: Props) {
   const nextMap = (() => { for (let i = 0; i < 50; i++) if (!cleared(data, i)) return i; return 50; })();
   const [open, setOpen] = useState<number | null>(focus ?? null);
   const [pick, setPick] = useState<number | null>(null);
@@ -122,6 +124,7 @@ export function StoryScreen({ data, update, onBack, onStart, focus }: Props) {
                     <span className="diff-name"><DiffIcon id={d.id} size={30} />{d.name}{(data.medals[pick] ?? []).includes(d.id) && <Star size={16} color={d.color} />}</span>
                     <span className="diff-desc">{d.desc}</span>
                   </button>
+                  {(() => { const sv = roundSaves.get(pick, d.id, true); return sv && onLoad ? <button className="shuffle-btn load-btn" onClick={() => { const s = roundSaves.take(pick, d.id, true); if (s) { audio.play('click'); onLoad(s); } }} aria-label={`Load saved ${d.name} game, round ${sv.round}`} title={`Continue from the start of round ${sv.round} (the save is used up)`}><Ai k="undo" size={18} /><small>Load R{sv.round}</small></button> : null; })()}
                 </div>
               ))}
             </div>

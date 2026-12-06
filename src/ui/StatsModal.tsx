@@ -21,7 +21,7 @@ export function Sec({ icon, title, sub, children }: { icon: string; title: strin
 }
 
 /** Chips under the hero that jump to each section of a long stats page; found from the page itself, so every stats modal gets one. */
-const SHORT: Record<string, string> = { 'Where your time goes': 'Your time', 'Wild records': 'Records', 'By difficulty': 'Difficulty', 'Build & battle': 'Build', 'Versus your record': 'Versus' };
+const SHORT: Record<string, string> = { 'Where Your Time Goes': 'Your Time', 'Wild Records': 'Records', 'Difficulties': 'Difficulty', 'Build & Battle': 'Build', 'Versus Your Record': 'Versus' };
 export function SecNav() {
   const ref = useRef<HTMLDivElement>(null);
   const [items, setItems] = useState<{ title: string; icon: string }[]>([]);
@@ -149,7 +149,7 @@ export function StatsModal({ onClose }: { onClose: () => void }) {
             <Row k="Pops per minute (campaign)" v={g.ctxMs.campaign ? Math.round(g.campaignPops / (g.ctxMs.campaign / 60000)) : '–'} />
           </div></Sec>
 
-          <Sec icon="🎚" title="By difficulty" sub="Runs, win rate and round progress for each difficulty">
+          <Sec icon="🎚" title="Difficulty" sub="Runs, win rate and round progress for each difficulty">
             <div className="sc-pair">
               <ChartCard title="Run outcomes"><Donut center={String(totalRuns)} sub="runs" data={[{ label: 'Won', value: wins, color: '#7be39a' }, { label: 'Lost', value: losses, color: '#ff7a8a' }, { label: 'Abandoned', value: abandoned, color: '#8d96b8' }, ...(totalRuns - wins - losses - abandoned > 0 ? [{ label: 'Unfinished', value: totalRuns - wins - losses - abandoned, color: '#5b6590' }] : [])]} /></ChartCard>
               <ChartCard title="Time by difficulty"><Donut center={fmtDur(DIFFICULTIES.reduce((a, d) => a + g.diff[d.id].ms, 0))} sub="in runs" data={DIFFICULTIES.map((d) => ({ label: d.name, value: Math.round(g.diff[d.id].ms / 1000), color: d.color }))} /></ChartCard>
@@ -232,7 +232,7 @@ export function StatsModal({ onClose }: { onClose: () => void }) {
             {arcs.length ? arcs.slice(0, 16).map((a) => { const s = g.arcade[a.id]; return <Row key={a.id} k={a.name} v={`${s.plays} plays · ${fmtDur(s.ms)} · avg ${Math.round(s.scoreSum / s.plays)} · best ${s.best}${s.pops ? ` · ${s.pops} pops` : ''}`} />; }) : <p className="muted">No arcade games finished yet.</p>}
           </Sec>
 
-          <Sec icon="🧭" title="Where your time goes" sub="Time spent in each part of the game">
+          <Sec icon="🧭" title="Where Your Time Goes" sub="Time spent in each part of the game">
             <div className="st-grid st-funs">
               <Fun k="Time spent staring at menus" v={fmtDur((g.ctxMs.maps ?? 0) + (g.ctxMs.title ?? 0) + (g.ctxMs.almanac ?? 0))} />
               <Fun k="Time 'just checking' the Encyclopedia" v={fmtDur(g.ctxMs.almanac ?? 0)} />
@@ -255,7 +255,7 @@ export function StatsModal({ onClose }: { onClose: () => void }) {
             <ChartCard title="Minutes by day of week"><Columns color="#ffd23a" height={70} data={g.dowMs.map((v, d) => ({ label: DOW[d], value: v / 60000, tip: `${DOW[d]}: ${fmtDur(v)}` }))} /></ChartCard>
           </Sec>
 
-          <Sec icon="🔬" title="Wild records" sub="Odd numbers, all of them real">
+          <Sec icon="🔬" title="Wild Records" sub="Odd numbers, all of them real">
             <div className="sc-wows">
               <Wow v={(p.travelPx ?? 0) * 0.02 / 1000} unit="km of balloon commuting" caption={`${n(((p.travelPx ?? 0) * 0.02) / 100)} football fields`} fmt={(v) => n(v, 2)} />
               <Wow v={(p.shots ?? 0)} unit="shots fired by towers" caption={`${n((p.shots ?? 0) * 0.2 / 1000, 2)} km of darts end to end`} fmt={(v) => Math.round(v).toLocaleString()} />

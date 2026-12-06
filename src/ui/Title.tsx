@@ -44,6 +44,7 @@ export function Title({ data, update, onPlay, onAlmanac, onArcade, onDaily, onCh
   useScreenTips(() => ['title:pop', 'title:play', 'title:arcade', 'title:challenge', 'title:daily', 'title:almanac', 'title:history', 'title:trophies', 'title:stats', 'title:style'], { delay: 3200, max: 1 });
   const ref = useRef<HTMLCanvasElement>(null);
   const fxRef = useRef<FxApi | null>(null);
+  const letterFxRef = useRef<((i: number) => void) | null>(null);
   const fireworksRef = useRef<(() => void) | null>(null);
   const [pops, setPops] = useState(0);
   const [best, setBest] = useState(() => { try { return Number(localStorage.getItem('skyburst-pops') || 0); } catch { return 0; } });
@@ -81,6 +82,8 @@ export function Title({ data, update, onPlay, onAlmanac, onArcade, onDaily, onCh
     scurry.onKill = (kx, ky) => { explode(kx, ky, 120); shake = 16; audio.play('blimpPop'); audio.play('clink', 0.5); scorePop(kx, ky); };
     scurry.onAttack = (i, on) => { const el = letterRefs.current[i]; if (el) el.classList.toggle('deact', on); };
     let ps: P[] = [];
+    let shells: { x0: number; y0: number; x1: number; y1: number; t: number; dur: number; land: () => void }[] = [];
+    let gustDir = 1, gustStart = -1;
     let bolts: Bolt[] = [];
     let texts: Txt[] = [];
     let rings: { x: number; y: number; r: number; life: number; c: string }[] = [];
@@ -138,18 +141,18 @@ export function Title({ data, update, onPlay, onAlmanac, onArcade, onDaily, onCh
     let rainA = raining ? 1 : 0, nightA = mood === 'night' ? 1 : 0, auroraA = mood === 'aurora' ? 1 : 0;
     const MOODS: ('day' | 'sunset' | 'night' | 'aurora')[] = ['day', 'sunset', 'night', 'aurora'];
     // extra weather on top of the rain: snow, fog, drifting leaves or petals, a rainbow after rain, sun rays, meteors. One at a time, fading in and out.
-    type Wx = 'none' | 'snow' | 'fog' | 'leaves' | 'petals' | 'rainbow' | 'rays' | 'meteors' | 'wind';
+    type Wx = 'none' | 'snow' | 'fog' | 'leaves' | 'petals' | 'rainbow' | 'rays' | 'meteors' | 'wind' | 'gust';
     let wxKind: Wx = 'none', wxTarget: Wx = 'none', wxA = 0;
     const wxParts = Array.from({ length: 90 }, () => ({ x: Math.random(), y: Math.random(), v: 0.4 + Math.random() * 0.8, p: Math.random() * 6.28, s: 0.6 + Math.random() * 0.9, c: Math.floor(Math.random() * 4) }));
     const meteors: { x: number; y: number; vx: number; vy: number; life: number }[] = [];
     const chooseWx = (wasRaining: boolean) => {
       if (skyPref !== 'auto') { wxTarget = 'none'; return; }
       let opts: Wx[];
-      if (raining) opts = ['none', 'wind', 'none'];
+      if (raining) opts = ['none', 'wind', 'gust', 'none'];
       else if (wasRaining && (mood === 'day' || mood === 'sunset')) opts = ['rainbow', 'rainbow', 'rays', 'fog'];
       else if (mood === 'night' || mood === 'aurora') opts = ['meteors', 'meteors', 'fog', 'snow', 'none'];
-      else if (mood === 'sunset') opts = ['leaves', 'petals', 'rays', 'wind', 'none'];
-      else opts = ['petals', 'leaves', 'rays', 'fog', 'snow', 'wind', 'none', 'none'];
+      else if (mood === 'sunset') opts = ['leaves', 'petals', 'rays', 'wind', 'gust', 'none'];
+      else opts = ['petals', 'leaves', 'rays', 'fog', 'snow', 'wind', 'gust', 'gust', 'none', 'none'];
       wxTarget = pick(opts);
     };
     const changeSky = () => {
@@ -221,6 +224,45 @@ export function Title({ data, update, onPlay, onAlmanac, onArcade, onDaily, onCh
       return [r.left + r.width / 2 - cr.left, r.top + r.height / 2 - cr.top];
     };
 
+    /** A burst of random balloons that start floating upwards from a point. */
+    const spawnBalloons = (px: number, py: number, n: number, spread = 30) => {
+      for (let i = 0; i < n && bs.length < 140; i++) bs.push({ x: px + (Math.random() - 0.5) * spread * 2, y: py + (Math.random() - 0.5) * spread, vy: 40 + Math.random() * 90, d: types[Math.floor(Math.random() * types.length)], ph: Math.random() * 6, s: 0.8 + Math.random() * 0.6 });
+    };
+    const letterCenter = (i: number): [number, number] => {
+      const el = letterRefs.current[i];
+      if (!el) return [W / 2, H / 4];
+      const rot = matchMedia('(orientation: portrait)').matches, cr = cv.getBoundingClientRect(), r = el.getBoundingClientRect();
+      return rot ? [(r.top + r.bottom) / 2, window.innerWidth - (r.left + r.right) / 2] : [(r.left + r.right) / 2 - cr.left, (r.top + r.bottom) / 2 - cr.top];
+    };
+    /** Clicking a title letter: a random explosion effect pops it into a cloud of rising balloons. */
+    letterFxRef.current = (i: number) => {
+      const [px, py] = letterCenter(i);
+      const kind = ['confetti', 'lightning', 'fire', 'frost', 'coins', 'sparks'][Math.floor(Math.random() * 6)];
+      const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+      if (kind === 'confetti') {
+        const cols = ['#ff4a4a', '#ffd23a', '#4aff6a', '#4ab0ff', '#c04aff', '#ff8ad0'];
+        for (let k = 0; k < 46; k++) { const a = Math.random() * 6.28, sp = rnd(80, 340); ps.push({ x: px, y: py, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 120, life: 1.4, max: 1.4, c: cols[k % cols.length], s: rnd(3, 6), k: 1, rot: a }); }
+        audio.play('popBig');
+      } else if (kind === 'lightning') {
+        for (let k = 0; k < 7; k++) { const a = (k / 7) * 6.28 + Math.random() * 0.4, d = rnd(80, 150); lightning(px, py, px + Math.cos(a) * d, py + Math.sin(a) * d); }
+        explode(px, py, 60); audio.play('zap');
+      } else if (kind === 'fire') {
+        for (let k = 0; k < 36; k++) { const a = Math.random() * 6.28, sp = rnd(40, 240); ps.push({ x: px, y: py, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 160, life: 0.9, max: 0.9, c: ['#fff4a0', '#ffb02e', '#ff6a1a', '#d02a0a'][k % 4], s: rnd(9, 18), k: 2, rot: 0 }); }
+        rings.push({ x: px, y: py, r: 20, life: 0.4, c: '#ff8a2a' }); audio.play('boom', 0.6);
+      } else if (kind === 'frost') {
+        for (let k = 0; k < 40; k++) { const a = Math.random() * 6.28, sp = rnd(60, 280); ps.push({ x: px, y: py, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1.1, max: 1.1, c: k % 2 ? '#e8faff' : '#8fd8ff', s: rnd(3, 6), k: 1, rot: a }); }
+        rings.push({ x: px, y: py, r: 10, life: 0.5, c: '#bfeaff' }); audio.play('clink');
+      } else if (kind === 'coins') {
+        for (let k = 0; k < 24; k++) ps.push({ x: px, y: py, vx: rnd(-220, 220), vy: rnd(-380, -120), life: 1.5, max: 1.5, c: '#ffd23a', s: rnd(5, 8), k: 3, rot: Math.random() * 6 });
+        audio.play('coin');
+      } else {
+        for (let k = 0; k < 50; k++) { const a = Math.random() * 6.28, sp = rnd(100, 380); ps.push({ x: px, y: py, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.8, max: 0.8, c: ['#fff', '#ffe066', '#8affff'][k % 3], s: rnd(5, 10), k: 2, rot: 0 }); }
+        rings.push({ x: px, y: py, r: 12, life: 0.35, c: '#ffffff' }); audio.play('popBig');
+      }
+      shake = Math.max(shake, 6);
+      spawnBalloons(px, py, 9 + Math.floor(Math.random() * 8), 28);
+    };
+
     fireworksRef.current = () => { fireworksT = 4.5; progress.track('fireworks'); audio.play('fanfare'); };
     fxRef.current = {
       volley: () => {
@@ -235,10 +277,16 @@ export function Title({ data, update, onPlay, onAlmanac, onArcade, onDaily, onCh
       blast: () => {
         const l = live();
         const c = l[Math.floor(Math.random() * l.length)];
-        const px = c ? c.x : W / 2, py = c ? c.y : H / 3;
-        explode(px, py, 120);
-        audio.play('boomBig');
-        for (const b of l) if (Math.hypot(b.x - px, b.y - py) < 150) pop(b, false, false);
+        const dur = 0.8;
+        const px = c ? c.x : W / 2, py = c ? c.y - c.vy * dur : H / 3;
+        const [tx, ty] = towerBase(1);
+        audio.play('whoosh', 0.8); audio.play('dart', 0.5);
+        for (let k = 0; k < 10; k++) ps.push({ x: tx, y: ty - 14, vx: (Math.random() - 0.5) * 80, vy: -60 - Math.random() * 100, life: 0.5, max: 0.5, c: k % 2 ? '#9a9aa8' : '#ffd9a0', s: 4 + Math.random() * 3, k: 1, rot: 0 });
+        shells.push({ x0: tx, y0: ty - 14, x1: px, y1: py, t: 0, dur, land: () => {
+          explode(px, py, 120);
+          audio.play('boomBig');
+          for (const b of live()) if (Math.hypot(b.x - px, b.y - py) < 150) pop(b, false, false);
+        } });
       },
       storm: () => {
         const [tx, ty] = towerBase(2);
@@ -333,6 +381,12 @@ export function Title({ data, update, onPlay, onAlmanac, onArcade, onDaily, onCh
         return;
       }
       if (scurry.hit(px, py, 10)) { scorePop(px, py); audio.play('pop', 0.5); audio.play('clink', 0.4); return; }
+      const an = critters.hit(px, py);
+      if (an) {
+        scorePop(an.x, an.y); audio.play('popBig'); burst(an.x, an.y, BALLOONS.rainbow, 14);
+        spawnBalloons(an.x, an.y, 12 + Math.floor(Math.random() * 14), an.sz * 0.6);
+        return;
+      }
       const b = hitTest(px, py, 10);
       if (b) pop(b);
       else rings.push({ x: px, y: py, r: 4, life: 0.3, c: 'rgba(255,255,255,0.7)' });
@@ -414,10 +468,17 @@ export function Title({ data, update, onPlay, onAlmanac, onArcade, onDaily, onCh
         x.globalCompositeOperation = 'lighter'; x.globalAlpha = 0.7 + Math.sin(t * 12) * 0.3; x.drawImage(glow('#ffd23a'), zipper.x - sw, zy - sw, sw * 2, sw * 2); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
         if (zipper.x < -80 || zipper.x > W + 80) { zipper.on = false; zipper.next = 15 + Math.random() * 20; }
       }
+      // wind gust: a bell-shaped push from one side that blows the balloons part way across the sky
+      let gustE = 0;
+      if (wxKind === 'gust') {
+        if (gustStart < 0) { gustStart = t; gustDir = Math.random() < 0.5 ? 1 : -1; }
+        gustE = Math.sin(Math.min(1, Math.max(0, (t - gustStart) / 6)) * Math.PI) * wxA;
+      } else gustStart = -1;
       // balloons
       if (bs.length < Math.min(24, W / 34) && Math.random() < 0.1) bs.push({ x: Math.random() * W, y: H + 40, vy: 30 + Math.random() * 50, d: types[Math.floor(Math.random() * types.length)], ph: Math.random() * 6, s: 0.85 + Math.random() * 0.8 });
       for (const b of bs) {
         b.y -= b.vy * dt; b.ph += dt * (2 + rainA * 2);
+        if (gustE > 0.001) b.x += gustDir * gustE * 150 * dt;
         const bx = b.x + Math.sin(b.ph) * (10 + rainA * 6);
         const spr = balloonSprite(b.d, b.d.camo ?? false, false, false);
         const sw = (spr.width / SPR_K) * b.s;
@@ -477,6 +538,18 @@ export function Title({ data, update, onPlay, onAlmanac, onArcade, onDaily, onCh
             x.globalAlpha = Math.min(1, m.life * 2) * wxA; x.strokeStyle = g; x.lineWidth = 2.4; x.beginPath(); x.moveTo(m.x, m.y); x.lineTo(m.x - m.vx * 0.16, m.y - m.vy * 0.16); x.stroke();
           }
           for (let i = meteors.length - 1; i >= 0; i--) if (meteors[i].life <= 0) meteors.splice(i, 1);
+        } else if (wxKind === 'gust') {
+          x.strokeStyle = '#fff'; x.lineWidth = 2.2; x.lineCap = 'round';
+          for (let i = 0; i < 12; i++) {
+            const q = wxParts[i], k = (((t - gustStart) * 0.32 * (0.8 + q.v * 0.4) + q.x) % 1), L = 130 * q.s + 40;
+            const gx = gustDir > 0 ? k * (W + 400) - 200 : W + 200 - k * (W + 400), gy = H * (0.1 + 0.6 * q.y) + Math.sin(k * 9 + q.p) * 12;
+            x.globalAlpha = Math.sin(k * Math.PI) * 0.8 * Math.min(1, gustE * 2.5);
+            x.save(); x.translate(gx, gy); x.scale(gustDir, 1);
+            x.beginPath(); x.moveTo(-L, 0); x.bezierCurveTo(-L * 0.6, -8, -L * 0.3, 8, 0, -2); x.stroke();
+            x.beginPath(); x.arc(0, -9, 8, Math.PI * 0.5, Math.PI * 2.1); x.stroke();
+            x.beginPath(); x.arc(0, -9, 3.5, Math.PI * 0.5, Math.PI * 1.9); x.stroke();
+            x.restore();
+          }
         } else if (wxKind === 'wind') {
           x.strokeStyle = 'rgba(255,255,255,0.4)'; x.lineWidth = 1.6; x.lineCap = 'round';
           for (let i = 0; i < 9; i++) {
@@ -556,7 +629,7 @@ export function Title({ data, update, onPlay, onAlmanac, onArcade, onDaily, onCh
       }
       x.globalAlpha = 1;
       bolts = bolts.filter((bo) => bo.life > 0);
-      critters.update(dt, W, H); critters.draw(x, t, H, (1 - rainA * 0.85) * (1 - nightA * 0.45), (1 - nightA) * (1 - rainA));
+      critters.update(dt, W, H); critters.draw(x, t, H, 0.75 + 0.25 * (1 - rainA * 0.85) * (1 - nightA * 0.45), (1 - nightA) * (1 - rainA));
       scurry.update(dt, W, H); scurry.draw(x, t);
       // swipe trail
       for (const tp of trail) tp.life -= dt;
@@ -570,6 +643,18 @@ export function Title({ data, update, onPlay, onAlmanac, onArcade, onDaily, onCh
       }
       x.globalAlpha = 1;
       x.globalCompositeOperation = 'source-over';
+      for (const s of shells) {
+        s.t += dt;
+        const k = Math.min(1, s.t / s.dur), arc = Math.max(140, Math.hypot(s.x1 - s.x0, s.y1 - s.y0) * 0.6);
+        const sx = s.x0 + (s.x1 - s.x0) * k, sy = s.y0 + (s.y1 - s.y0) * k - Math.sin(k * Math.PI) * arc;
+        if (k < 1) {
+          ps.push({ x: sx, y: sy, vx: (Math.random() - 0.5) * 20, vy: (Math.random() - 0.5) * 20, life: 0.4, max: 0.4, c: '#8a8a98', s: 4, k: 1, rot: 0 });
+          x.globalAlpha = 1; x.fillStyle = '#23232e'; x.beginPath(); x.arc(sx, sy, 8, 0, 6.28); x.fill();
+          x.fillStyle = '#ff8a2a'; x.beginPath(); x.arc(sx - 2, sy - 2, 3, 0, 6.28); x.fill();
+          x.globalCompositeOperation = 'lighter'; x.globalAlpha = 0.6; x.drawImage(glow('#ff8a2a'), sx - 16, sy - 16, 32, 32); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
+        } else s.land();
+      }
+      shells = shells.filter((s) => s.t < s.dur);
       for (const p of ps) {
         p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.k === 3 ? 60 : 220) * dt; p.rot += dt * 8;
         x.globalAlpha = Math.max(0, p.life / p.max);
@@ -613,8 +698,9 @@ export function Title({ data, update, onPlay, onAlmanac, onArcade, onDaily, onCh
     letterPopTimes.current[i] = now;
     const recent = Object.values(letterPopTimes.current).filter((v) => now - v < 4000).length;
     if (recent >= WORD.length) { letterPopTimes.current = {}; fireworksRef.current?.(); }
+    letterFxRef.current?.(i);
     setPopped((p) => ({ ...p, [i]: Date.now() }));
-    window.setTimeout(() => setPopped((p) => { const n = { ...p }; delete n[i]; return n; }), 900);
+    window.setTimeout(() => setPopped((p) => { const n = { ...p }; delete n[i]; return n; }), 2000);
   };
 
   return (
@@ -631,11 +717,10 @@ export function Title({ data, update, onPlay, onAlmanac, onArcade, onDaily, onCh
             {WORD.split('').map((ch, i) => {
               const style = cos.letters === 'classic' ? LETTER_STYLES[(i + shift) % LETTER_STYLES.length] : cos.letters;
               return (
-                <span key={i} ref={(el) => { letterRefs.current[i] = el; }} className={'bl ' + style + (popped[i] ? ' popped' : '')} style={{ ['--i' as any]: i }} onPointerDown={() => { if (!scurryRef.current?.killAt(i)) popLetter(i); }} data-ch={ch}>{ch}</span>
+                <span key={i} ref={(el) => { letterRefs.current[i] = el; }} className={'bl ' + style + (popped[i] ? ' popped' : '')} style={{ ['--i' as any]: i }} onPointerDown={() => { if (popped[i]) return; if (!scurryRef.current?.killAt(i)) popLetter(i); }} data-ch={ch}>{ch}</span>
               );
             })}
           </h1>
-          <div className="logo-sub">Balloon Tower Defense</div>
         </div>
         <div className="title-towers">
           {SHOWCASE.map((s) => (
@@ -665,9 +750,9 @@ export function Title({ data, update, onPlay, onAlmanac, onArcade, onDaily, onCh
           </div>
         </div>
         <div className="title-toggles">
-          <button className="chip tt" onClick={() => { audio.init(); audio.play('click'); setModal('menu'); }} aria-label="Settings"><Ai k="gear" /><small>Settings</small></button>
           <button className="chip tt" onClick={() => { audio.init(); audio.play('click'); setModal('stats'); }} aria-label="Stats"><Ai k="tStats" /><small>Stats</small></button>
           <button className="chip tt" onClick={() => { audio.init(); audio.play('click'); setModal('trophies'); }} aria-label="Trophies"><Ai k="tTrophy" /><small className="tt-two"><span>{Object.keys(progress.get().ach).length} of {TROPHIES.length.toLocaleString()}</span><span>Trophies</span></small></button>
+          <button className="chip tt" onClick={() => { audio.init(); audio.play('click'); setModal('menu'); }} aria-label="Settings"><Ai k="gear" /><small>Settings</small></button>
         </div>
         <div className="title-foot">Tap or swipe balloons to pop them · tap a tower to unleash it · tap the Skyship to bring it down</div>
       </div>

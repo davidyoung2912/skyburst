@@ -93,7 +93,7 @@ export function MapsStatsModal({ data, onClose }: { data: Save; onClose: () => v
             </div>
           </Sec>
 
-          <Sec icon="🎚" title="By difficulty" sub="Runs, win rate and rounds on each difficulty">
+          <Sec icon="🎚" title="Difficulties" sub="Runs, win rate and rounds on each difficulty">
             <div className="sc-pair">
               <ChartCard title="Win rate"><HBars max={100} fmt={(v) => `${Math.round(v)}%`} data={dRows.map(({ d, s }) => ({ label: d.name, value: s.finished ? (s.wins / s.finished) * 100 : 0, color: d.color }))} /></ChartCard>
               <ChartCard title="Runs"><HBars data={dRows.map(({ d, s }) => ({ label: d.name, value: s.runs, color: d.color }))} /></ChartCard>
@@ -103,7 +103,7 @@ export function MapsStatsModal({ data, onClose }: { data: Save; onClose: () => v
             </div>
           </Sec>
 
-          <Sec icon="🌍" title="By world" sub="Each of the ten map styles">
+          <Sec icon="🌍" title="Worlds" sub="Each of the ten map styles">
             <div className="sc-pair">
               <ChartCard title="Runs per world"><HBars data={worlds.map((w) => ({ label: w.t.name, value: w.runs }))} /></ChartCard>
               <ChartCard title="Wins per world"><HBars data={worlds.map((w) => ({ label: w.t.name, value: w.wins, color: '#7be39a' }))} /></ChartCard>
@@ -113,11 +113,11 @@ export function MapsStatsModal({ data, onClose }: { data: Save; onClose: () => v
             </div>
           </Sec>
 
-          <Sec icon="🎮" title="By mode" sub="How you like to play">
+          <Sec icon="🎮" title="Modes" sub="How you like to play">
             <ChartCard title="Runs by mode"><HBars data={kinds.map(([k, v]) => ({ label: KIND[k] ?? k, value: v.runs, sub: `${pct(v.wins, v.runs)} won` }))} /></ChartCard>
           </Sec>
 
-          <Sec icon="🏆" title="Map records" sub="Fastest wins and deepest runs">
+          <Sec icon="🏆" title="Map Records" sub="Fastest wins and deepest runs">
             {fast.length > 0 && <div className="st-table">
               <div className="st-th"><span>Fastest wins</span><span>Time</span><span>Wins</span><span>Best round</span><span /></div>
               {fast.slice(0, 5).map((x) => <div key={x.idx} className="st-tr"><span>{mname(x.idx)}</span><span>{fmtDur(x.r.fastestWin)}</span><span>{x.r.wins}</span><span>R{x.r.bestRound}</span><span /></div>)}
@@ -130,7 +130,7 @@ export function MapsStatsModal({ data, onClose }: { data: Save; onClose: () => v
             </div>
           </Sec>
 
-          <Sec icon="🗼" title="Build & battle" sub="What you built and what you popped on maps">
+          <Sec icon="🗼" title="Build & Battle" sub="What you built and what you popped on maps">
             <div className="sc-pair">
               <ChartCard title="Towers used"><HBars data={topT.map(([k, v]) => ({ label: TOWERS[k]?.name ?? k, value: v }))} /></ChartCard>
               <ChartCard title="Most popped"><HBars fmt={(v) => Math.round(v).toLocaleString()} data={topP.map(([k, v]) => ({ label: BALLOONS[k]?.name ?? k, value: v }))} /></ChartCard>
@@ -160,7 +160,7 @@ export function MapsStatsModal({ data, onClose }: { data: Save; onClose: () => v
             <p className="muted st-note">{hist.length ? `Runs in the last 7 days: ${hist.filter((h) => h.t > now - 7 * DAY).length}.` : 'Play a map to see recent runs here.'}</p>
           </Sec>
 
-          <Sec icon="🧮" title="Fun numbers" sub="Not entirely serious">
+          <Sec icon="🧮" title="Fun Numbers" sub="Not entirely serious">
             <div className="st-grid">
               <Fun k="Balloon families displaced" v={n(pops / 40)} />
               <Fun k="Towers that retired early" v={n(sells * 0.9)} />

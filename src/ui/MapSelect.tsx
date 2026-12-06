@@ -20,6 +20,7 @@ import { ResetGameModalButton } from './ResetGame';
 import { buyPerk, hasPerk, mapsCleared, medalsEarned, medalsFree, PER_CLEAR, PERKS, ROSTER_SIZE, STARTERS, TOTAL_MAPS } from './meta';
 import { isUnlocked, Save, shuffleWaves, waveSetOf } from './store';
 import { Ai, DiffIcon } from './AnimIcons';
+import { roundSaves, RoundSave } from '../game/roundsave';
 import { decodeMap, encodeMap } from '../game/sharecode';
 import { customCount, newId, saveCustom, getCustomSpec, deleteCustom, duplicateCustom, listCustom, MAX_MAPS, onMapsChanged, TIER_NAMES } from '../game/custommap';
 
@@ -211,11 +212,11 @@ export function useRowSnap(ref: React.RefObject<HTMLDivElement>, key: unknown, r
   }, [key]);
 }
 
-interface Props { data: Save; update: (f: (s: Save) => Save) => void; onBack: () => void; onStart: (map: number, diff: Difficulty['id'], len?: MapLength, mode?: PlayMode) => void; onCode?: (rc: RunCode) => void; initialTab?: number; onEditor?: (mapId?: number, theme?: number) => void; }
+interface Props { data: Save; update: (f: (s: Save) => Save) => void; onBack: () => void; onStart: (map: number, diff: Difficulty['id'], len?: MapLength, mode?: PlayMode) => void; onCode?: (rc: RunCode) => void; onLoad?: (s: RoundSave) => void; initialTab?: number; onEditor?: (mapId?: number, theme?: number) => void; }
 
 let lastLen: MapLength = 'normal';
 let lastMode: PlayMode = 'classic';
-export function MapSelect({ data, update, onBack, onStart, onCode, initialTab, onEditor }: Props) {
+export function MapSelect({ data, update, onBack, onStart, onCode, onLoad, initialTab, onEditor }: Props) {
   const [codeOpen, setCodeOpen] = useState(false);
   const [shop, setShop] = useState(false);
   const [codeText, setCodeText] = useState('');
@@ -463,6 +464,7 @@ export function MapSelect({ data, update, onBack, onStart, onCode, initialTab, o
                       <span className="diff-name"><DiffIcon id={d.id} size={30} />{d.name}{(data.medals[pick] ?? []).includes(d.id) && <Star size={16} color={d.color} />}<em className="ws-tag">Waves #{waveSetOf(data, pick, d.id) + 1}</em></span>
                       <span className="diff-desc">{d.desc.replace(/^\d+ rounds/, lenRounds(d, len) + ' rounds')}</span>
                     </button>
+                    {(() => { const sv = roundSaves.get(pick, d.id); return sv && onLoad ? <button className="shuffle-btn load-btn" onClick={() => { const s = roundSaves.take(pick, d.id); if (s) { audio.play('click'); onLoad(s); } }} aria-label={`Load saved ${d.name} game, round ${sv.round}`} title={`Continue from the start of round ${sv.round} (the save is used up)`}><Ai k="undo" size={18} /><small>Load R{sv.round}</small></button> : null; })()}
                     <button className="shuffle-btn" onClick={() => update((s) => shuffleWaves(s, pick, d.id))} aria-label={`Shuffle ${d.name} balloon waves`} title="New balloon sequence"><Shuffle size={18} /><small>Shuffle</small></button>
                   </div>
                 ))}

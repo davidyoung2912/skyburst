@@ -51,7 +51,7 @@ export function RunStatsModal({ d, onClose }: { d: RunData; onClose: () => void 
     return shell(
       <><Tile v={(d.score ?? 0).toLocaleString()} k="Score" /><Tile v={d.best ? 'New!' : (d.prev ?? 0).toLocaleString()} k={d.best ? 'Best' : 'Prev best'} /><Tile v={fmtDur(d.ms)} k="Time" /><Tile v={d.pops.toLocaleString()} k="Pops" /><Tile v={ppm} k="Pops / min" /></>,
       <>
-        <Sec icon="🕹" title="This game" sub="How the run unfolded">
+        <Sec icon="🕹" title="This Game" sub="How the run unfolded">
           {cols.length > 1 && <ChartCard title="Score over time" note="cumulative"><Line data={s.map((v) => v)} color="#8fe3ff" fmt={(v) => Math.round(v).toLocaleString()} xLabel={(i) => `${i + 1}s`} /></ChartCard>}
           {s.length > 3 && (() => { const dl = s.map((v, i) => v - (i ? s[i - 1] : 0)), best = Math.max(...dl), idx = dl.indexOf(best), still = dl.filter((x) => x <= 0).length; return <div className="sc-wows"><Wow v={best} unit="points in your best second" caption={`second ${idx + 1} of the game`} fmt={(v) => Math.round(v).toLocaleString()} /><Wow v={still} unit="seconds without scoring" caption={still ? 'catching your breath' : 'never stopped'} fmt={(v) => String(Math.round(v))} /></div>; })()}
           <div className="st-grid">
@@ -93,8 +93,8 @@ export function RunStatsModal({ d, onClose }: { d: RunData; onClose: () => void 
   return shell(
     <><Tile v={d.win ? 'Won' : 'Lost'} k="Result" /><Tile v={`${d.round ?? 0}/${d.total ?? 0}`} k="Round" /><Tile v={fmtDur(d.ms)} k="Time" /><Tile v={d.pops.toLocaleString()} k="Pops" /><Tile v={d.placed ?? 0} k="Towers" /></>,
     <>
-      {turning.length > 0 && <Sec icon="🧭" title="Turning points" sub="Where the run swung"><ul className="turning">{turning.map((t) => <li key={t}>{t}</li>)}</ul></Sec>}
-      <Sec icon="📈" title="Run summary" sub="Round by round">
+      {turning.length > 0 && <Sec icon="🧭" title="Turning Points" sub="Where the run swung"><ul className="turning">{turning.map((t) => <li key={t}>{t}</li>)}</ul></Sec>}
+      <Sec icon="📈" title="Run Summary" sub="Round by round">
         {rounds.length > 1 && <div className="sc-pair">
           <ChartCard title="Pops per round"><Columns height={80} data={rounds.map((x, i) => ({ label: i % 5 === 4 ? String(x.r) : '', value: x.pops, tip: `Round ${x.r}: ${x.pops} pops` }))} /></ChartCard>
           <ChartCard title="Lives lost per round" note="red = trouble"><Columns height={80} color="#ff7a8a" data={rounds.map((x, i) => ({ label: i % 5 === 4 ? String(x.r) : '', value: x.lost, tip: `Round ${x.r}: -${x.lost} lives` }))} /></ChartCard>
@@ -118,7 +118,7 @@ export function RunStatsModal({ d, onClose }: { d: RunData; onClose: () => void 
         </div>
       </Sec>
       {d.fx && <WildStats d={d} />}
-      <Sec icon="🗼" title="Build & battle" sub="What you built and what you popped">
+      <Sec icon="🗼" title="Build & Battle" sub="What you built and what you popped">
         <div className="sc-pair">
           {towerData.length > 0 && <ChartCard title="Towers placed"><HBars data={towerData} /></ChartCard>}
           {popData.length > 0 && <ChartCard title="Popped by balloon type"><HBars data={popData} fmt={(v) => v.toLocaleString()} /></ChartCard>}
@@ -135,7 +135,7 @@ export function RunStatsModal({ d, onClose }: { d: RunData; onClose: () => void 
           <Fun k="Regret from selling a tower" v={d.sells ? `${n(d.sells * 1.3)} sighs` : 'Untested'} />
         </div>
       </Sec>
-      {h && <Sec icon="🏁" title="Versus your record" sub="This run compared with all your runs here">
+      {h && <Sec icon="🏁" title="Versus Your Record" sub="This run compared with all your runs here">
         <div className="st-grid">
           <Row k="Runs here (incl. this)" v={h.runs} />
           <Row k="Wins here" v={h.wins} />
@@ -163,7 +163,7 @@ function WildStats({ d }: { d: RunData }) {
   const peakRounds = rounds.filter((r) => r.peak !== undefined);
   const sillyUnit = (m: number) => (m < 100 ? `${n(m / 1.8)} tall people` : m < 2000 ? `${n(m / 330)} Eiffel Towers` : `${n(m / 828)} Burj Khalifas`);
   return (
-    <Sec icon="🔬" title="Wild stats" sub="Real numbers, measured while you were busy">
+    <Sec icon="🔬" title="Wild Stats" sub="Real numbers, measured while you were busy">
       <div className="sc-gauges">
         <Gauge value={accuracy * 100} label="Pops per shot" sub={fx.shots ? `${fx.shots.toLocaleString()} shots` : undefined} color="#8fe3ff" />
         <Gauge value={clean * 100} label="Leak-free rounds" sub={`${rounds.filter((r) => r.lost === 0).length} of ${rounds.length}`} color="#7be39a" />
