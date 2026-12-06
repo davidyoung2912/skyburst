@@ -2,7 +2,8 @@ import { CardStats } from './CardStats';
 import { InstStatsModal, StatScope } from './InstStatsModal';
 import { ChallengeStatsModal } from './ChallengeStatsModal';
 import { RegenMaps } from './RegenMaps';
-import type { Save } from './store';
+import { isUnlocked, type Save } from './store';
+import { MODES } from '../game/modes';
 import { AmbientBg } from './AmbientBg';
 import { useScreenTips, useTipWhen } from './useTips';
 import { Ai, DiffIcon } from './AnimIcons';
@@ -33,7 +34,8 @@ const diffName = (d: string) => DIFFICULTIES.find((x) => x.id === d)!.name;
 
 export function ChallengeScreen({ onBack, onStart, data, update }: Props) {
   const [shared, setShared] = useState(false);
-  const [tab, setTab] = useState<'ladder' | 'weekly' | 'run' | 'share'>('ladder');
+  const [tab, setTab] = useState<'ladder' | 'weekly' | 'run' | 'modes' | 'share'>('ladder');
+  const [modeMap, setModeMap] = useState(0);
   const [statScope, setStatScope] = useState<StatScope | null>(null);
   const [chalStats, setChalStats] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
@@ -73,6 +75,7 @@ export function ChallengeScreen({ onBack, onStart, data, update }: Props) {
   const wk = weeklyGauntlet(weekKey(), brutal);
   const wkKey = brutal ? wk.key + ':brutal' : wk.key;
   const startWeekly = () => { audio.init(); audio.play('click'); onStart(wk.map, wk.diff, wk.waveSet, { kind: 'weekly', id: 'weekly', title: brutal ? 'Weekly Gauntlet · Brutal' : 'Weekly Gauntlet', mods: wk.mods, weekKey: wkKey }); };
+  const startMode = (id: string) => { const m = MODES.find((x) => x.id === id)!; audio.init(); audio.play('click'); onStart(modeMap, m.diff, 400000 + modeMap, { kind: 'mode', id: 'mode:' + m.id, modeId: m.id, title: m.name, mods: { ...m.mods, seed: modeMap + 1 } }); };
   const runMods: Mods = { run: true, rounds: 40, lives: 100, startCash: 850, seed: 1 };
   const startRun = () => {
     audio.init(); audio.play('click');
@@ -92,7 +95,7 @@ export function ChallengeScreen({ onBack, onStart, data, update }: Props) {
         <RegenMaps data={data} update={update} />
       </header>
       <nav className="chal-tabs">
-        {([['ladder', 'Ladder'], ['weekly', 'Weekly Gauntlet'], ['run', 'Perk Run'], ['share', 'Share']] as const).map(([id, n]) => (
+        {([['ladder', 'Ladder'], ['weekly', 'Weekly Gauntlet'], ['run', 'Perk Run'], ['modes', 'Modes'], ['share', 'Share']] as const).map(([id, n]) => (
           <button key={id} className={tab === id ? 'on' : ''} onClick={() => { audio.play('click'); setTab(id); }}>{n}</button>
         ))}
       </nav>
@@ -161,6 +164,23 @@ export function ChallengeScreen({ onBack, onStart, data, update }: Props) {
           <div className="chal-side">
             <div className="chal-best"><small>Best score</small><b>{(style === 'standard' ? P.chal.run : P.chal.variants['run:' + style] ?? 0).toLocaleString()}</b></div>
             <button className="btn btn-play" onClick={startRun}><Ai k="play" />Start Run</button>
+          </div>
+        </div>
+      )}
+
+      {tab === 'modes' && (
+        <div className="chal-body">
+          <div className="chal-sect-title"><h2>Modes</h2><p>Rule overlays you can play on any map you have unlocked. Medal modes award one medal per map won.</p></div>
+          <label className="muted" style={{ display: 'block', margin: '4px 0 10px' }}>Map: <select value={modeMap} onChange={(e) => setModeMap(+e.target.value)}>{Array.from({ length: 50 }, (_, i) => i).filter((i) => isUnlocked(data, i)).map((i) => <option key={i} value={i}>{i + 1}. {getMap(i).name}</option>)}</select></label>
+          <div className="chal-grid">
+            {MODES.map((m, i) => (
+              <button key={m.id} className="chal-card" style={{ ['--i' as any]: i % 3 }} onClick={() => startMode(m.id)}>
+                <b>{m.name}</b>
+                <small>{m.blurb}</small>
+                <span className="chal-chips">{modChips(m.mods).map((x) => <i key={x}>{x}</i>)}</span>
+                <span className="chal-stars"><em>{m.medal ? <>Medals {progress.modeWins(m.id)}/50{progress.get().chal.modes?.[m.id + ':' + modeMap] ? ' · won here' : ''}</> : 'No medal'}</em><em><DiffIcon id={m.diff} size={18} />{diffName(m.diff)}</em></span>
+              </button>
+            ))}
           </div>
         </div>
       )}

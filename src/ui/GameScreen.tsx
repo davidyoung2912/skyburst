@@ -61,7 +61,7 @@ import { PracticeChecklist } from './Practice';
 import { roundSaves, RoundSave } from '../game/roundsave';
 import { goalText, Goal, Mods, modChips, PERKS, TWIST_BY_ID, weeklyScore } from '../game/challenges';
 
-export interface ChalRun { kind: 'ladder' | 'weekly' | 'run' | 'custom'; ghost?: import('../game/sharecode').Ghost; id: string; title: string; mods: Mods; goals?: [Goal, Goal]; weekKey?: string; twists?: string[]; variant?: string; }
+export interface ChalRun { kind: 'ladder' | 'weekly' | 'run' | 'custom' | 'mode'; modeId?: string; ghost?: import('../game/sharecode').Ghost; id: string; title: string; mods: Mods; goals?: [Goal, Goal]; weekKey?: string; twists?: string[]; variant?: string; }
 
 interface Props {
   mapIdx: number; diff: Difficulty['id']; data: Save; update: (f: (s: Save) => Save) => void;
@@ -336,6 +336,7 @@ export function GameScreen({ mapIdx, diff, data, update, onQuit, onRestart, onNe
     chalSaved.current = true;
     if (chal.kind === 'ladder') { setNewBest(progress.chalStars(chal.id, chalResult.stars)); if (chalResult.win && chal.twists?.length) progress.chalTwist(chal.id, chal.twists); }
     else if (game.assisted) setNewBest(false);
+    else if (chal.kind === 'mode') { if (chalResult.win && chal.modeId) setNewBest(progress.modeWin(chal.modeId, mapIdx)); }
     else if (chal.kind === 'weekly') { setNewBest(progress.weeklyScore(chal.weekKey!, chalResult.score)); if (!game.assisted) void submitScore({ week: chal.weekKey!, score: chalResult.score, round: snap.round, lives: snap.lives, win: snap.over === 'win', brutal: /brutal/i.test(chal.title) }); }
     else if (chal.variant) setNewBest(progress.variantScore(chal.variant, chalResult.score));
     else setNewBest(progress.runScore(chalResult.score));

@@ -20,7 +20,7 @@ export interface Progress {
   cos: { letters: string; trail: string; sky: string; towers: string };
   mastery: Record<string, number>;   // map index -> bitmask: 1 Mission cleared, 2 Roguelite cleared, 4 hard+ Mission/Roguelite clear
   daily: { done: string[]; streak: number; last: string };
-  chal: { stars: Record<string, number>; weekly: Record<string, number>; run: number; twists: Record<string, string[]>; variants: Record<string, number> };
+  chal: { stars: Record<string, number>; weekly: Record<string, number>; run: number; twists: Record<string, string[]>; variants: Record<string, number>; modes: Record<string, number> };
   tips: { seen: Record<string, number>; off: boolean };
   mapBest: Record<string, number>;
   guideSeen: boolean;            // the How to Play offer has been answered (or the player is clearly not new)
@@ -33,7 +33,7 @@ const fresh = (): Progress => ({
   cos: { letters: 'classic', trail: 'white', sky: 'auto', towers: 'classic' },
   mastery: {},
   daily: { done: [], streak: 0, last: '' },
-  chal: { stars: {}, weekly: {}, run: 0, twists: {}, variants: {} },
+  chal: { stars: {}, weekly: {}, run: 0, twists: {}, variants: {}, modes: {} },
   tips: { seen: {}, off: false },
   mapBest: {},
   guideSeen: false,
@@ -118,6 +118,9 @@ export const progress = {
   },
   setCos(k: keyof Progress['cos'], v: string) { P.cos[k] = v; persist(); },
   unlocked(kind: keyof Progress['cos'], id: string) { const c = COSMETICS[kind].find((x) => x.id === id); if (c?.stars) return progress.masteryStars() >= c.stars; return !c?.need || !!P.ach[c.need]; },
+  /** A won map in a mode: key 'modeId:map' holds the best round count reached. Returns true when it is the first win. */
+  modeWin(mode: string, map: number) { const k = mode + ':' + map, first = !P.chal.modes[k]; P.chal.modes[k] = 1; check(); persist(); return first; },
+  modeWins(mode: string) { return Object.keys(P.chal.modes ?? {}).filter((k) => k.startsWith(mode + ':')).length; },
   chalStars(id: string, n: number) { if (n > (P.chal.stars[id] ?? 0)) { P.chal.stars[id] = n; check(); persist(); return true; } return false; },
   weeklyScore(key: string, sc: number) { const nb = sc > (P.chal.weekly[key] ?? 0); if (nb) { P.chal.weekly[key] = sc; persist(); } return nb; },
   chalTwist(id: string, tw: string[]) { const cur = P.chal.twists[id] ?? []; const add = tw.filter((x) => !cur.includes(x)); if (!add.length) return false; P.chal.twists[id] = [...cur, ...add]; check(); persist(); return true; },

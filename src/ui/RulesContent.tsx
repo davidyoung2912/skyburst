@@ -7,6 +7,8 @@ import { DIRECT_ATTACKS } from '../game/sight';
 import { roundXpPool, upgradeXpReq } from '../game/towerxp';
 import { PASSIVES, ACTIVES } from '../game/goals';
 import { TWISTS, FORECASTS } from '../game/twists';
+import { MODES } from '../game/modes';
+import { modChips } from '../game/challenges';
 
 /**
  * The Rulebook: every map and round mechanic with its exact numbers, in one place.
@@ -57,6 +59,12 @@ const RUN: Rule[] = [
       ['Freeplay (past the win)', 'Pop pay drops further each stretch. Blimp and ceramic health rise by 8% of base per round for 20 rounds, then 12% for 30, 25% for 50 and 50% after. Balloons also speed up: +10% at 25 rounds past the win and +10% every 50 rounds after, up to x1.6.'],
       ['Advance (Treasury ability)', 'Pays $1,200 + $80 × round now (Medium amounts). You then owe 110% of it, and 40% of pop pay, the round bonus, tower income and orchard crates goes to the debt until it is cleared. Bounties, chains, golden moments and sales are not touched. Only one Advance can be open at a time. Selling the Treasury does not cancel the debt.'],
       ['Reserve (Cash Vault, Interest path)', 'Stores its deposit instead of paying it out. At the end of each round the deposit is added, then interest, up to a cap; anything above the cap is not stored. Select the tower and tap Withdraw to move the balance into your cash. Selling it pays out the balance too. Leaving money in earns more; withdrawing every round earns almost nothing.'],
+    ] },
+  { id: 'modes', title: 'Modes and rule switches', lead: 'Modes (Challenges, Modes tab) are rule overlays on a map. Each switch below is exactly what the game checks.',
+    rows: [
+      ...MODES.map((m): [string, string] => [m.name + (m.medal ? ' (medal)' : ''), m.blurb + ' Rules: ' + modChips(m.mods).join(', ') + '.']),
+      ['Pure', 'Workshop perks and Mastery bonuses are ignored. Every Challenge, Weekly Gauntlet, Daily and Mode run is already pure; only campaign maps use perks.'],
+      ['Spend and tier limits', 'Money spent on towers and upgrades, and upgrade tiers bought, count up for the whole run. Selling and undoing a placement do not hand them back (an undone placement never counted).'],
     ] },
   { id: 'upgrades', title: 'Upgrade rules', lead: 'Every tower has three paths. You cannot take everything.',
     notes: ['One path can go to tier 4. One other path can go to tier 2. The third stays at 0.', 'A tier-4 path unlocks a tier-5 Legend upgrade. Each tower type may have only one Legend per game.', 'On campaign maps in Classic mode, every upgrade also needs Tower XP: see "Tower XP" below. Cash still pays for the purchase.', 'Targeting: First (closest to the exit), Last, Strong (toughest) and Close (nearest the tower).'] },
