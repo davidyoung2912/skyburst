@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft for review. **No game code has been changed.** |
+| **Status** | Phases 0-3 implemented (commits 228cf14 and f2196f7). Phase 4 (income hub) not built. |
 | **Input** | `docs/btd6_banana_farm_guide.md` (esp. §2, §5, §7), plus a read of `towers.ts`, `engine.ts`, `RulesContent.tsx`, `hint.ts`, `towerxp.ts` |
 | **Validation** | By reasoning and manual play. The headless balance harness is dropped, so every number below is a **starting value**, not a tuned one. |
 | **Goal** | Make "invest in economy now, or defence now?" a real, repeatable choice, with three economic styles that each suit a different player, not one tower that is always best. |

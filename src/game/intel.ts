@@ -149,7 +149,7 @@ export function towerIntel(def: TowerDef, tiers: number[] = [0, 0, 0]): Intel {
   if (s.buffRate > 0 || s.buffDmg > 0 || s.buffPierce > 0 || s.buffRange > 0) st.push('Boosts nearby towers');
   if (s.grantCamo) st.push('Gives nearby towers camo sight');
   if (s.grantLead) st.push('Lets nearby towers pop Lead');
-  if (s.discount > 0) st.push('Discounts nearby towers');
+  if (s.discount > 0) st.push('Discounts nearby upgrades (tiers 1-3)');
   if (s.auraSlow < 1) st.push('Slows every balloon in its aura');
   if (s.ward > 0) st.push('Ward: nearby towers ignore disables');
   if (s.vault > 0) st.push('Stops cash theft');

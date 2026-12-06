@@ -40,7 +40,7 @@ export function analyzeRun(g: Game): Coach {
   const eco = tw.filter((x) => x.s.income > 0 || x.s.bank > 0 || x.s.crop > 0).length;
   const avgIdle = g.cashEnd.length ? g.cashEnd.reduce((a, b) => a + b, 0) / g.cashEnd.length : 0;
   if (g.cashEnd.length >= 4 && avgIdle > Math.max(400, g.cash * 0 + 700)) tips.push({ text: `You finished rounds holding about $${Math.round(avgIdle).toLocaleString()} unspent on average. Cash in the bank does not pop balloons: spend it on upgrades between rounds.` });
-  if (g.round >= 15 && eco === 0 && g.total >= 40) tips.push({ text: 'You never built an income tower. On long maps a Market or Mint pays for itself within a handful of rounds.' });
+  if (g.round >= 15 && eco === 0 && g.total >= 40 && !g.mods.noIncome) tips.push({ text: 'You never built an income tower. On long maps a Market or Mint pays for itself within a handful of rounds.' });
 
   // 5. Upgrade depth
   const tiers = tw.reduce((a, x) => a + x.tiers.reduce((p, q) => p + q, 0), 0);

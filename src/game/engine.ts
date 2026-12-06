@@ -602,6 +602,7 @@ export class Game {
     if (this.unlocked && !isHero(def.id) && !this.unlocked.has(def.id)) return 'Locked: a draft will offer more towers';
     if (m.cats && !m.cats.includes(def.cat)) return 'Not allowed in this challenge';
     if (m.ids && !m.ids.includes(def.id)) return 'Not in your loadout';
+    if (m.noIncome && ((def.base.income ?? 0) > 0 || (def.base.crop ?? 0) > 0 || (def.base.bank ?? 0) > 0)) return 'Income towers pay nothing in this mode';
     if (m.towerCap && this.towers.length >= m.towerCap) return `Tower limit reached (${m.towerCap})`;
     if (m.spendCap && this.spentTotal + this.towerCost(def) > m.spendCap) return `Over the spending limit ($${m.spendCap.toLocaleString()})`;
     return null;
