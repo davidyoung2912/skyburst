@@ -33,6 +33,7 @@ export const GROUPS: TrophyGroup[] = [
   { id: 'events', name: 'World Events', blurb: 'Nature had opinions', icon: '⛈️' },
   { id: 'ladder', name: 'Challenge Ladder', blurb: 'Rules made up to annoy you', icon: '🪜' },
   { id: 'gauntlet', name: 'Gauntlet & Perk Run', blurb: 'Weekly pain and roguelite regret', icon: '🔥' },
+  { id: 'modes', name: 'Modes, Curses & Quests', blurb: 'Odd rules, optional handicaps and short primers', icon: '🎭' },
   { id: 'daily', name: 'Daily Challenge', blurb: 'Showing up is half the battle', icon: '📅' },
   { id: 'arcade', name: 'Arcade Hall', blurb: 'Playing the arcade, in general', icon: '🕹️' },
   ...ARCADE_GAMES.map((g) => ({ id: 'arc:' + g.id, name: g.name, blurb: g.desc, icon: '🎮' })),
@@ -364,6 +365,18 @@ add({ id: 'brutal1', name: 'Brutally Honest', desc: 'Score in a Brutal Weekly Ga
 add({ id: 'brutal5', name: 'Masochist Weekly', desc: 'Score in 5 Brutal weekly gauntlets', group: 'gauntlet', tier: 'platinum', test: (p) => brutalKeys(p).length >= 5, prog: (p) => [Math.min(5, brutalKeys(p).length), 5] });
 [[2500, 'weeklyS25', 'silver', 'Respectable Mess'], [4000, 'weeklyS40', 'gold', 'Top Shelf Chaos'], [5500, 'weeklyS55', 'platinum', 'Leaderboard? I AM the Leaderboard']].forEach(([n, id, t, name]) =>
   add({ id: id as string, name: name as string, desc: `Score ${plural(n as number)}+ in a weekly gauntlet`, group: 'gauntlet', tier: t as Tier, test: (p) => weeklyBest(p) >= (n as number), prog: (p) => [Math.min(n as number, weeklyBest(p)), n as number] }));
+const modeKeys = (p: Progress, id: string) => Object.keys(p.chal.modes ?? {}).filter((k) => k.startsWith(id + ':')).length;
+add({ id: 'mode_defl', name: 'Nothing Coming In', desc: 'Win a map in Deflation mode', group: 'modes', tier: 'silver', test: (p) => modeKeys(p, 'deflation') >= 1 });
+add({ id: 'mode_pure', name: 'No Take-Backs', desc: 'Win a map in Pure Run mode', group: 'modes', tier: 'silver', test: (p) => modeKeys(p, 'pure') >= 1 });
+add({ id: 'mode_heavy', name: 'Heavy Lifting', desc: 'Win a map in Heavy Blimps mode', group: 'modes', tier: 'silver', test: (p) => modeKeys(p, 'heavy') >= 1 });
+add({ id: 'mode_trio', name: 'Medal Collector', desc: 'Win each of the three medal modes at least once', group: 'modes', tier: 'gold', test: (p) => ['deflation', 'pure', 'heavy'].every((m) => modeKeys(p, m) >= 1) });
+add({ id: 'mode_cash', name: 'Frugal', desc: 'Win a map in Least Cash mode', group: 'modes', tier: 'silver', test: (p) => modeKeys(p, 'leastcash') >= 1 });
+add({ id: 'mode_tiers', name: 'Efficient Upgrades', desc: 'Win a map in Least Tiers mode', group: 'modes', tier: 'silver', test: (p) => modeKeys(p, 'leasttiers') >= 1 });
+add({ id: 'curse1', name: 'Cursed But Winning', desc: 'Win a Perk Run with a curse', group: 'modes', tier: 'silver', test: (p) => (p.stats.curseWins ?? 0) >= 1 });
+add({ id: 'curse3', name: 'Triple Cursed', desc: 'Win a Perk Run with three or more curses', group: 'modes', tier: 'platinum', test: (p) => (p.stats.curse3Wins ?? 0) >= 1 });
+add({ id: 'quest1', name: 'Primer Passed', desc: 'Finish a quest', group: 'modes', tier: 'bronze', test: (p) => Object.keys(p.chal.modes ?? {}).filter((k) => k.startsWith('quest-')).length >= 1 });
+add({ id: 'quest10', name: 'Well Read', desc: 'Finish all ten quests', group: 'modes', tier: 'gold', test: (p) => new Set(Object.keys(p.chal.modes ?? {}).filter((k) => k.startsWith('quest-')).map((k) => k.split(':')[0])).size >= 10 });
+add({ id: 'rank10', name: 'Rank and File', desc: 'Reach Command Rank 10', group: 'modes', tier: 'gold', test: (p) => (p.stats.cxp ?? 0) >= 18929 });
 add({ id: 'run1', name: 'Perk Collector', desc: 'Finish a Perk Run with a score of 4000+', group: 'gauntlet', tier: 'silver', test: (p) => p.chal.run >= 4000, prog: (p) => [Math.min(4000, p.chal.run), 4000] });
 add({ id: 'run1k', name: 'Perk Curious', desc: 'Score 1,000+ in a Perk Run', group: 'gauntlet', tier: 'bronze', test: (p) => p.chal.run >= 1000, prog: (p) => [Math.min(1000, p.chal.run), 1000] });
 add({ id: 'run8k', name: 'Perk-ing Magnificent', desc: 'Score 8,000+ in a Perk Run', group: 'gauntlet', tier: 'platinum', test: (p) => p.chal.run >= 8000, prog: (p) => [Math.min(8000, p.chal.run), 8000] });

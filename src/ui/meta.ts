@@ -5,6 +5,8 @@ import type { BalloonDef, TowerDef } from '../game/types';
 import type { Game } from '../game/engine';
 import type { Save } from './store';
 import { styleOfMap } from '../game/styles';
+import { progress } from './progress';
+import { rankOf, rosterSlots } from '../game/command';
 
 /** ───── Roster: 12 starters (8 core + 4 style slots), more arrive through in-run drafts ───── */
 export const CORE = ['needle', 'cannon', 'tack', 'glue', 'spikes', 'mine', 'mortar', 'longshot'];
@@ -22,7 +24,7 @@ export const allTowersOn = (s: Save) => !!s.allTowers;
 /** Towers a campaign map starts with (null = everything, for players who skip drafts). Drafts add to it during the run. */
 export function unlockedTowers(s: Save, mapIdx = 0): Set<string> | null {
   if (s.allTowers) return null;
-  return new Set(startersFor(mapIdx));
+  return new Set([...startersFor(mapIdx), ...REST.slice(0, rosterSlots(rankOf(progress.get().stats.cxp ?? 0)))]);
 }
 export const towersLeft = (_s: Save) => 0;
 /** Tower ids newly unlocked by clearing one more map. */

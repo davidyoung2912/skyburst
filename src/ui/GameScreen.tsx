@@ -59,7 +59,8 @@ import { effectiveTowerIds, effectiveUpgradePaths, OnScreen } from '../game/inte
 import { progress } from './progress';
 import { PracticeChecklist } from './Practice';
 import { roundSaves, RoundSave } from '../game/roundsave';
-import { goalText, Goal, Mods, modChips, PERKS, TWIST_BY_ID, weeklyScore } from '../game/challenges';
+import { curseBonus, goalText, Goal, Mods, modChips, PERKS, TWIST_BY_ID, weeklyScore } from '../game/challenges';
+import { rankOf, runXp } from '../game/command';
 
 export interface ChalRun { kind: 'ladder' | 'weekly' | 'run' | 'custom' | 'mode'; modeId?: string; ghost?: import('../game/sharecode').Ghost; id: string; title: string; mods: Mods; goals?: [Goal, Goal]; weekKey?: string; twists?: string[]; variant?: string; }
 
@@ -326,11 +327,12 @@ export function GameScreen({ mapIdx, diff, data, update, onQuit, onRestart, onNe
     const met = (g: Goal) => g.kind === 'lostLives' ? game.lostLives <= g.n : g.kind === 'towers' ? game.placedCount <= g.n : game.spentTotal <= g.n;
     const goals = (chal.goals ?? []).map((g) => ({ g, ok: win && met(g) }));
     const stars = win ? 1 + goals.filter((x) => x.ok).length : 0;
-    const score = weeklyScore(snap.round, snap.lives, win) + (chal.kind === 'run' ? game.perksTaken.length * 150 : 0);
+    const score = Math.round((weeklyScore(snap.round, snap.lives, win) + (chal.kind === 'run' ? game.perksTaken.length * 150 : 0)) * (1 + curseBonus(chal.mods.curses)));
     return { win, goals, stars, score };
   }, [snap.over]); // eslint-disable-line
   const chalSaved = useRef(false);
   const [newBest, setNewBest] = useState(false);
+  const [cmd, setCmd] = useState<{ xp: number; rank: number; up: boolean } | null>(null);
   useEffect(() => {
     if (!chalResult || !chal || chalSaved.current) return;
     chalSaved.current = true;
@@ -445,6 +447,7 @@ export function GameScreen({ mapIdx, diff, data, update, onQuit, onRestart, onNe
     runEndSent.current = true;
     if (practice) { game.takeTally(); return; }
     progress.bulk(game.takeTally());
+    { const cb = curseBonus(chal?.mods.curses), xp = runXp(snap.over === 'win', snap.round, diff, cb), before = rankOf(progress.get().stats.cxp ?? 0); progress.bulk({ cxp: xp, ...(snap.over === 'win' && (chal?.mods.curses?.length ?? 0) > 0 ? { curseWins: 1 } : {}), ...(snap.over === 'win' && (chal?.mods.curses?.length ?? 0) >= 3 ? { curse3Wins: 1 } : {}) }); setCmd({ xp, rank: rankOf(progress.get().stats.cxp ?? 0), up: rankOf(progress.get().stats.cxp ?? 0) > before }); }
     { const f = game.fx; progress.bulk({ travelPx: Math.round(f.travel), ffSaved: Math.round(f.ffSaved) }); progress.max('rec:peakAlive', f.peakAlive); progress.max('rec:burst', Math.max(f.burstMax, f.burstN)); progress.max('rec:silence', Math.round(f.silenceMax)); progress.max('rec:tempo', Math.max(0, ...f.bins)); progress.max('rec:cash', Math.round(f.maxCash)); if (Number.isFinite(f.closest)) progress.max('rec:near', 100000 - Math.max(1, Math.min(99999, Math.round(f.closest)))); progress.max('mpeak:' + mapIdx, f.peakAlive); }
     gstats.runEnd({ win: snap.over === 'win', round: snap.round, total: snap.total, lostLives: game.lostLives, pops: snap.pops, towers: game.placedCount }, game.runTally);
     progress.runEnd({
@@ -1431,6 +1434,7 @@ export function GameScreen({ mapIdx, diff, data, update, onQuit, onRestart, onNe
                 <ul className="report">{endReport(game, snap.over === 'win', endInfo.territory).map((l) => <li key={l}>{l}</li>)}</ul>
               </div>
             )}
+            {cmd && <div className="mastery-earned"><span><i>◆</i>Command XP +{cmd.xp.toLocaleString()} · Rank {cmd.rank}{cmd.up ? ' (rank up!)' : ''}</span></div>}
             {mastery.length > 0 && <div className="mastery-earned">{mastery.map((m) => <span key={m}><i>◆</i>Mastery: {m}</span>)}</div>}
             <div className="end-stats"><span><b>{snap.pops.toLocaleString()}</b> pops</span><span><b>{game.towers.length}</b> towers</span><span><b>{snap.round}</b> rounds</span></div>
             <div className="end-sum"><i><b>{fmtDur(gstats.runMs())}</b> played</i><i><b>{game.lostLives}</b> lives lost</i><i><b>{game.runTally.upgrades ?? 0}</b> upgrades</i><i><b>{game.runTally.leaked ?? 0}</b> leaked</i></div>

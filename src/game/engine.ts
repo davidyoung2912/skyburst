@@ -972,7 +972,7 @@ export class Game {
         this.say(nx[0] > this.insetTarget[0] ? `Warning: the ${this.hazardName()} advances next round. Towers past the red line will be refunded.` : 'More land opens up next round!', 6);
       }
     }
-    const bonus = Math.round((100 + this.round) * this.compress * ROUND_BONUS_BAND[this.incomeBand()] * (this.mods.noIncome ? 0 : 1) * (this.mods.cashMul ?? 1) * this.perk.income) * (this.twist?.id === 'bounty' ? 2 : 1);
+    const bonus = Math.round((100 + this.round) * this.compress * ROUND_BONUS_BAND[this.incomeBand()] * (this.mods.noIncome ? 0 : 1) * (this.mods.bonusMul ?? 1) * (this.mods.cashMul ?? 1) * this.perk.income) * (this.twist?.id === 'bounty' ? 2 : 1);
     this.clearMoments();
     let perfect = 0;
     if (this.momentsOn && this.perfectMode !== 'off' && !this.momOff.has('perfect') && !this.over && this.roundLeaked === 0 && this.roundCombo >= 20) { this.perfects++; this.perfectBonus = this.perfectMode === 'light' ? Math.min(15, this.perfectBonus + 3) : Math.min(60, this.perfectBonus + 5); perfect = 1; this.st('perfect'); }

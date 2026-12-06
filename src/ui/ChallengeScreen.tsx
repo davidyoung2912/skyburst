@@ -4,6 +4,8 @@ import { ChallengeStatsModal } from './ChallengeStatsModal';
 import { RegenMaps } from './RegenMaps';
 import { isUnlocked, type Save } from './store';
 import { MODES } from '../game/modes';
+import { QUESTS } from '../game/quests';
+import { rankProgress } from '../game/command';
 import { AmbientBg } from './AmbientBg';
 import { useScreenTips, useTipWhen } from './useTips';
 import { Ai, DiffIcon } from './AnimIcons';
@@ -11,7 +13,7 @@ import { CodesPanel } from './ShareHub';
 import { JumpChips } from './JumpChips';
 import React, { useRef, useState } from 'react';
 import { audio } from '../game/audio';
-import { applyTwists, CAT_NAMES, ChallengeDef, goalText, LADDER, Mods, modChips, twistsFor, weekKey, weeklyGauntlet } from '../game/challenges';
+import { applyCurses, applyTwists, CAT_NAMES, CURSES, curseBonus, ChallengeDef, goalText, LADDER, Mods, modChips, twistsFor, weekKey, weeklyGauntlet } from '../game/challenges';
 import { DIFFICULTIES, getMap } from '../game/maps';
 import { Difficulty } from '../game/types';
 import { Back, Close } from './icons';
@@ -34,7 +36,8 @@ const diffName = (d: string) => DIFFICULTIES.find((x) => x.id === d)!.name;
 
 export function ChallengeScreen({ onBack, onStart, data, update }: Props) {
   const [shared, setShared] = useState(false);
-  const [tab, setTab] = useState<'ladder' | 'weekly' | 'run' | 'modes' | 'share'>('ladder');
+  const [tab, setTab] = useState<'ladder' | 'weekly' | 'run' | 'modes' | 'quests' | 'share'>('ladder');
+  const [curses, setCurses] = useState<string[]>([]);
   const [modeMap, setModeMap] = useState(0);
   const [statScope, setStatScope] = useState<StatScope | null>(null);
   const [chalStats, setChalStats] = useState(false);
@@ -81,7 +84,7 @@ export function ChallengeScreen({ onBack, onStart, data, update }: Props) {
     audio.init(); audio.play('click');
     const map = Math.floor(Math.random() * 50), seed = Math.floor(Math.random() * 1e6);
     const sm: Mods = style === 'hardcore' ? { ...runMods, seed, lives: 50, events: 2 } : style === 'sprint' ? { ...runMods, seed, rounds: 20, startCash: 1100 } : { ...runMods, seed };
-    onStart(map, style === 'hardcore' ? 'hard' : 'medium', 300000 + seed, { kind: 'run', id: 'run', title: style === 'standard' ? 'Perk Run' : style === 'hardcore' ? 'Perk Run · Hardcore' : 'Perk Run · Sprint', mods: sm, variant: style === 'standard' ? undefined : 'run:' + style });
+    onStart(map, style === 'hardcore' ? 'hard' : 'medium', 300000 + seed, { kind: 'run', id: 'run', title: (style === 'standard' ? 'Perk Run' : style === 'hardcore' ? 'Perk Run · Hardcore' : 'Perk Run · Sprint') + (curses.length ? ' ☠' : ''), mods: applyCurses(sm, curses), variant: style === 'standard' ? undefined : 'run:' + style });
   };
 
   return (
@@ -95,7 +98,7 @@ export function ChallengeScreen({ onBack, onStart, data, update }: Props) {
         <RegenMaps data={data} update={update} />
       </header>
       <nav className="chal-tabs">
-        {([['ladder', 'Ladder'], ['weekly', 'Weekly Gauntlet'], ['run', 'Perk Run'], ['modes', 'Modes'], ['share', 'Share']] as const).map(([id, n]) => (
+        {([['ladder', 'Ladder'], ['weekly', 'Weekly Gauntlet'], ['run', 'Perk Run'], ['modes', 'Modes'], ['quests', 'Quests'], ['share', 'Share']] as const).map(([id, n]) => (
           <button key={id} className={tab === id ? 'on' : ''} onClick={() => { audio.play('click'); setTab(id); }}>{n}</button>
         ))}
       </nav>
@@ -159,11 +162,29 @@ export function ChallengeScreen({ onBack, onStart, data, update }: Props) {
             <h2 className="ttl"><Ai k="star" size={40} />Perk Run</h2>
             <div className="chal-seg">{([['standard', 'Standard'], ['hardcore', 'Hardcore'], ['sprint', 'Sprint']] as const).map(([v, n]) => <button key={v} className={style === v ? 'on' : ''} onClick={() => { audio.play('click'); setStyle(v); }}>{n}</button>)}</div>
             <p className="muted">{style === 'standard' ? 'A random map, 40 rounds and one life bar of 100. Every 10 rounds you pick one of three perks, and every perk has a catch. How far can your build go?' : style === 'hardcore' ? 'The same run on Hard difficulty with only 50 lives and chaos world events. Perks matter far more here.' : 'A short run: 20 rounds, a bigger starting purse and one perk pick at the halfway mark. Quick and punchy.'}</p>
+            <div className="twists">
+              <small>Optional curses · each pays a score and Command XP bonus (now +{Math.round(curseBonus(curses) * 100)}%)</small>
+              {CURSES.map((c) => <button key={c.id} className={curses.includes(c.id) ? 'on' : ''} onClick={() => { audio.play('click'); setCurses((v) => v.includes(c.id) ? v.filter((x) => x !== c.id) : [...v, c.id]); }}><b>{c.name} +{Math.round(c.bonus * 100)}%</b><span>{c.desc}</span></button>)}
+            </div>
             <div className="chal-chips big">{style === 'standard' && <><i>40 rounds</i><i>100 lives</i><i>Random map</i><i>3 perk picks</i></>}{style === 'hardcore' && <><i>40 rounds</i><i>50 lives</i><i>Hard</i><i>Chaos events</i></>}{style === 'sprint' && <><i>20 rounds</i><i>100 lives</i><i>$1,100 start</i><i>1 perk pick</i></>}</div>
           </div>
           <div className="chal-side">
             <div className="chal-best"><small>Best score</small><b>{(style === 'standard' ? P.chal.run : P.chal.variants['run:' + style] ?? 0).toLocaleString()}</b></div>
             <button className="btn btn-play" onClick={startRun}><Ai k="play" />Start Run</button>
+          </div>
+        </div>
+      )}
+
+      {tab === 'quests' && (
+        <div className="chal-body">
+          <div className="chal-sect-title"><h2>Quests</h2><p>Ten short primers, one per map style. A fixed roster, 20 rounds on Easy and that style's own balloons. {(() => { const rp = rankProgress(P.stats.cxp ?? 0); return `Command Rank ${rp.rank}${rp.toNext ? ` · ${rp.toNext.toLocaleString()} XP to the next rank` : ' (max)'}. Every two ranks add a starting tower on campaign maps.`; })()}</p></div>
+          <div className="chal-grid">
+            {QUESTS.map((q, i) => (
+              <button key={q.id} className="chal-card" style={{ ['--i' as any]: i % 3 }} onClick={() => { audio.init(); audio.play('click'); onStart(q.map, q.diff, 500000 + q.map, { kind: 'mode', id: 'quest:' + q.id, modeId: 'quest-' + q.id, title: q.name, mods: q.mods }); }}>
+                <b>{q.name}</b><small>{q.blurb}</small>
+                <span className="chal-stars"><em>{progress.get().chal.modes?.['quest-' + q.id + ':' + q.map] ? 'Done' : 'Not done'}</em><em><DiffIcon id={q.diff} size={18} />{diffName(q.diff)}</em></span>
+              </button>
+            ))}
           </div>
         </div>
       )}

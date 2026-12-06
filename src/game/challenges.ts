@@ -16,6 +16,8 @@ export interface Mods {
   pure?: boolean;               // no meta perks: Workshop and Mastery bonuses are ignored (challenge runs already are)
   noSell?: boolean;             // towers cannot be sold
   noIncome?: boolean;           // no pop pay, round bonus, tower income, crates or interest (Deflation)
+  bonusMul?: number;            // multiplies the round bonus
+  curses?: string[];            // curse ids taken for this run (see CURSES)
   spendCap?: number;            // Least Cash: total cash spent on towers and upgrades may not pass this
   tierCap?: number;             // Least Tiers: total upgrade tiers bought may not pass this
   cashMul?: number;             // multiplies starting cash and round income
@@ -63,6 +65,7 @@ export const modChips = (m: Mods): string[] => {
   const c: string[] = [];
   if (m.towerCap) c.push(`Max ${m.towerCap} towers`);
   if (m.cats) c.push(m.cats.length === 1 ? `${CAT_NAMES[m.cats[0]]} only` : m.cats.map((x) => CAT_NAMES[x]).join(' + ') + ' only');
+  if (m.curses?.length) c.push(m.curses.map((id) => CURSE_BY_ID[id]?.name ?? id).join(' + '));
   if (m.noUpgrades) c.push('No upgrades');
   if (m.pure) c.push('Pure: no perks');
   if (m.noSell) c.push('No selling');
@@ -199,6 +202,31 @@ export function applyTwists(base: Mods, ids: string[]): Mods {
     if (x.gilded) m.gilded = true;
     if (x.noUpgrades) m.noUpgrades = true;
     if (x.inject) m.inject = [...(m.inject ?? []), ...x.inject];
+  }
+  return m;
+}
+
+// ───── Curses: optional handicaps for a Perk Run that pay a score and Command XP bonus ─────
+export interface Curse { id: string; name: string; desc: string; bonus: number; mods: Mods; }
+export const CURSES: Curse[] = [
+  { id: 'thin', name: 'Thin Purse', desc: 'Start with 30% less cash', bonus: 0.2, mods: { startMul: 0.7 } },
+  { id: 'armoured', name: 'Armoured', desc: 'Blimps and ceramics have 25% more health', bonus: 0.25, mods: { hpMul: 1.25 } },
+  { id: 'hasty', name: 'Hasty', desc: 'Balloons move 10% faster', bonus: 0.15, mods: { speedMul: 1.1 } },
+  { id: 'silent', name: 'Silent Market', desc: 'Round bonuses are halved', bonus: 0.2, mods: { bonusMul: 0.5 } },
+  { id: 'locked', name: 'Locked Hand', desc: 'Towers cannot be sold', bonus: 0.25, mods: { noSell: true } },
+];
+export const CURSE_BY_ID: Record<string, Curse> = Object.fromEntries(CURSES.map((c) => [c.id, c]));
+export const CURSE_BONUS_CAP = 1;
+export const curseBonus = (ids: string[] = []) => Math.min(CURSE_BONUS_CAP, ids.reduce((a, id) => a + (CURSE_BY_ID[id]?.bonus ?? 0), 0));
+export function applyCurses(base: Mods, ids: string[]): Mods {
+  const m: Mods = { ...base, curses: ids };
+  for (const id of ids) {
+    const x = CURSE_BY_ID[id]?.mods; if (!x) continue;
+    if (x.startMul) { if (m.startCash) m.startCash = Math.round(m.startCash * x.startMul); else m.startMul = (m.startMul ?? 1) * x.startMul; }
+    if (x.hpMul) m.hpMul = (m.hpMul ?? 1) * x.hpMul;
+    if (x.speedMul) m.speedMul = (m.speedMul ?? 1) * x.speedMul;
+    if (x.bonusMul) m.bonusMul = (m.bonusMul ?? 1) * x.bonusMul;
+    if (x.noSell) m.noSell = true;
   }
   return m;
 }

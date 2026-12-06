@@ -63,6 +63,9 @@ const RUN: Rule[] = [
   { id: 'modes', title: 'Modes and rule switches', lead: 'Modes (Challenges, Modes tab) are rule overlays on a map. Each switch below is exactly what the game checks.',
     rows: [
       ...MODES.map((m): [string, string] => [m.name + (m.medal ? ' (medal)' : ''), m.blurb + ' Rules: ' + modChips(m.mods).join(', ') + '.']),
+      ['Curses (Perk Run)', 'Optional handicaps taken before a Perk Run: Thin Purse (start cash x0.7, +20%), Armoured (blimp and ceramic health x1.25, +25%), Hasty (balloon speed x1.1, +15%), Silent Market (round bonus x0.5, +20%), Locked Hand (no selling, +25%). The bonuses add up to at most +100% on the run score and on Command XP.'],
+      ['Command Rank', 'Every finished run earns Command XP: (400 for a win + 12 per round) x difficulty (Easy 1, Medium 1.25, Hard 1.5, Expert 2) x (1 + curse bonus). Total XP for rank r is 300 x r^1.8, up to rank 30. Every two ranks add one more starting tower on campaign maps. Ranks never add power: damage, cash and lives are unchanged.'],
+      ['Quests', 'Ten primers, one per map style: a fixed starting roster, 20 rounds on Easy and that style\'s own balloon curriculum.'],
       ['Pure', 'Workshop perks and Mastery bonuses are ignored. Every Challenge, Weekly Gauntlet, Daily and Mode run is already pure; only campaign maps use perks.'],
       ['Spend and tier limits', 'Money spent on towers and upgrades, and upgrade tiers bought, count up for the whole run. Selling and undoing a placement do not hand them back (an undone placement never counted).'],
     ] },
