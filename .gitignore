@@ -4,3 +4,6 @@ dist
 *.log
 tools/balance/dist/
 balance-results/
+
+# Windows download metadata
+*:Zone.Identifier
