@@ -44,7 +44,9 @@ const RUN: Rule[] = [
     rows: [
       ['Round bonus', '100 + round number, multiplied by your difficulty and pace settings and your Workshop income perk. Doubled on a Bounty Round twist.'],
       ['Perfect Round medals', 'Finish with no leaks and a combo of 20+ to earn a medal. Each medal adds $5 (Light setting: $3, capped at $15) to every later round bonus, up to $60.'],
-      ['Selling', 'Returns 70% of everything you spent on the tower (upgrades included). A Salvage Yard raises the share; Scrap upgrades add a flat bonus per sale.'],
+      ['Selling', 'Returns 70% of everything you spent on the tower (upgrades included). A Salvage Yard raises the share, but never above 95%; Scrap upgrades add a flat bonus per sale. Only the best Yard on the map counts, and it does not stack with a second one.'],
+      ['Aura discounts', 'Discount auras (Bulk Contracts, Wholesale, Field Engineers and others) take money off upgrade tiers 1 to 3 only. Tier 4 and Legend prices are never discounted. Only the best discount in range counts, up to 35%.'],
+      ['Stacking rule', 'Support auras do not stack with themselves: when several of the same kind cover a tower (range, fire rate, damage, pierce, discount, haste) only the strongest one applies. Different kinds apply together.'],
       ['Undo', 'Z undoes a tower you just placed (a few seconds) for a full refund.'],
       ['Supply Drop ability', '$40 + $6 × round, on a cooldown.'],
       ['Freeze ability', 'Slows every balloon on the map for 4 seconds (blimps are slowed less, and unslowable balloons ignore it).'],

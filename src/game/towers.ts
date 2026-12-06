@@ -754,7 +754,7 @@ const T: TowerDef[] = [
     look: { head: 'yard', body: '#6a5a3a', accent: '#ffcf70', glow: '#ffcf70' },
     base: { attack: 'none', range: 140, rate: 1, dmg: 0, camo: true, refund: 0.8, size: 22 },
     paths: [
-      p('Refund', u('Fair Trade', 'Sales refund 85%.', { refund: 0.05 }), u('Good Deal', 'Sales refund 90%.', { refund: 0.05 }), u('Full Credit', 'Sales refund 95%.', { refund: 0.05 }), u('Total Recall', 'Sales refund 100%.', { refund: 0.05 })),
+      p('Refund', u('Fair Trade', 'Sales refund 85%.', { refund: 0.05 }), u('Good Deal', 'Sales refund 90%.', { refund: 0.05 }), u('Full Credit', 'Sales refund 95%.', { refund: 0.05 }), u('Total Recall', 'Refunds stay at the 95% cap, and every sale pays $100 more.', { scrapPay: 100 })),
       p('Scrap', u('Loose Change', '+$20 on every sale.', { scrapPay: 20 }), u('Spare Parts', '+$50 on every sale.', { scrapPay: 30 }), u('Scrap Metal', '+$100 on every sale.', { scrapPay: 50 }), u('Salvage Rights', '+$200 on every sale.', { scrapPay: 100 })),
       p('Wholesale', u('Trade Rates', 'Upgrades near it cost 4% less.', undefined, undefined, { discount: 0.04 }), u('Bulk Rates', 'Upgrades near it cost 7% less.', undefined, undefined, { discount: 0.07 }), u('Contractor Rates', 'Upgrades near it cost 10% less.', undefined, undefined, { discount: 0.1 }), u('Owner Rates', 'Upgrades near it cost 15% less.', undefined, undefined, { discount: 0.15 })),
     ] },
@@ -787,6 +787,9 @@ export const TOWERS: Record<string, TowerDef> = Object.fromEntries(T.map((t) => 
 export const TOWER_LIST = T;
 
 export const MAX_TIER = 4;
+/** Sell refund ceiling for Salvage Yards, and the last upgrade tier an aura discount can reach (tiers 1-3; tier 4 and Legends are never discounted). */
+export const REFUND_CAP = 0.95;
+export const DISCOUNT_TIER_CAP = 3;
 export const SECOND_PATH_MAX = 2;
 
 /** Upgrade rule: one path may go to tier 4; one other path to tier 2; the third stays 0. */

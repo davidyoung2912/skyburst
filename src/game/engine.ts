@@ -4,7 +4,7 @@ import { RAIDERS, type Raider, type RaiderDef } from './raiders';
 import { DIFFICULTIES, setBoard, getMap, H, pathPos, PATH_W, THEMES, W, distToPaths, railPos, regionInset, segDist, FEATURE_INFO, PAD_R } from './maps';
 import { ACTIVES, ACTIVE_BY, activeLimit, activeReward, GoalOffer, GoalResult, PASSIVES, PASSIVE_BY, starNeed, saveNeed } from './goals';
 import { HERO_BY_ID, heroLevel, isHero } from './heroes';
-import { canUpgrade, computeStats, TOWERS, upAt, LEGEND_TIER, MAX_TIER } from './towers';
+import { canUpgrade, computeStats, TOWERS, upAt, LEGEND_TIER, MAX_TIER, REFUND_CAP, DISCOUNT_TIER_CAP } from './towers';
 import { AbilityId, BalloonDef, Difficulty, DmgType, MapDef, Stats, TargetMode, TowerDef } from './types';
 import { CARD_BY_ID } from './mission';
 import { applyScheduleMods, genSchedule, genWave, roundIntro, RoundPlan, withPace } from './waves';
@@ -396,7 +396,9 @@ export class Game {
   upgradeCost(t: Tower, path: number) {
     const up = upAt(t.def, path, t.tiers[path]);
     if (!up) return 0;
-    return Math.round((up.cost * this.costMul * (1 - t.discount)) / 5) * 5;
+    // aura discounts only reach the cheaper tiers: the big tier-4 and Legend prices are never discounted
+    const disc = t.tiers[path] < DISCOUNT_TIER_CAP ? t.discount : 0;
+    return Math.round((up.cost * this.costMul * (1 - disc)) / 5) * 5;
   }
   /** true while at least one upgrade on this tower can be bought with the cash in hand */
   upgradable(t: Tower): boolean {
@@ -461,7 +463,9 @@ export class Game {
     this.text(t.x, t.y - 30, '+$' + amt, '#ffe066', 20); this.ring(t.x, t.y, 6, 60, 0.5, '#ffd23a', 3, true);
     audio.play('coin'); this.emit();
   }
-  sellValue(t: Tower) { let f = this.sellMul; for (const q of this.towers) if (q.s.refund > f) f = q.s.refund; return Math.floor(t.spent * f); }
+  /** Sell share: the base (70%, or the player's own setting) or the best Salvage Yard, which is capped at REFUND_CAP. */
+  refundShare() { let y = 0; for (const q of this.towers) if (q.s.refund > y) y = q.s.refund; return y > this.sellMul ? Math.min(REFUND_CAP, y) : this.sellMul; }
+  sellValue(t: Tower) { return Math.floor(t.spent * this.refundShare()); }
 
   /** Index of an unoccupied moving platform under (x, y), or -1. */
   freePlatformAt(x: number, y: number): number {

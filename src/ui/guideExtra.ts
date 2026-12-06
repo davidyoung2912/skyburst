@@ -48,7 +48,7 @@ export const GLOSSARY: Term[] = [
   { term: 'Recharge aid (Cooldown Relay)', def: 'Towers and heroes in its range get ability cooldowns that run faster. Upgrades also give them a short overcharge right after an ability is used.' },
   { term: 'Lifeline Net', def: 'Restores lives every few rounds and, with upgrades, makes each leak cost fewer lives (never less than one).' },
   { term: 'Forecaster', def: 'Shows two or more upcoming rounds between waves, so you can plan builds ahead. Upgrades extend how far ahead it sees and pay a scouting bonus each round.' },
-  { term: 'Salvage Yard', def: 'Raises the sell refund from 70% up to 100%, adds a flat cash bonus on every sale, and can make upgrades near it cheaper.' },
+  { term: 'Salvage Yard', def: 'Raises the sell refund from 70% up to a 95% cap, adds a flat cash bonus on every sale, and can make upgrades near it cheaper (tiers 1 to 3 only).' },
   { term: 'Supply Drop', def: 'A free ability that gives cash that grows with the round number.' },
   { term: 'Targeting', def: 'Which balloon a tower shoots at: First (closest to the exit), Last, Strong (toughest) or Close (nearest the tower).' },
   { term: 'Tier / path', def: 'Each tower has three upgrade paths. Take one path all the way to tier 4, plus up to two upgrades in one other path.' },
