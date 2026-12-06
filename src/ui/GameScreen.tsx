@@ -119,7 +119,7 @@ export function GameScreen({ mapIdx, diff, data, update, onQuit, onRestart, onNe
   useMemo(() => { // campaign-only meta: Workshop perks and roster pacing
     if (chal || daily) return;
     applyPerks(game, data.shop ?? []);
-    if (!mode || mode === 'classic') game.unlocked = unlockedTowers(data);
+    if (!mode || mode === 'classic') game.unlocked = unlockedTowers(data, mapIdx);
   }, [game]); // eslint-disable-line
   game.goalsOn = !chal && !daily && !data.goalsOff && !practice;
   game.raidersOn = !chal && !daily && !practice && !data.raidersOff;
@@ -1282,6 +1282,11 @@ export function GameScreen({ mapIdx, diff, data, update, onQuit, onRestart, onNe
         <aside className={'upg-pop swipe-x' + (selected ? '' : ' out') + (upgHold.x / MAP_W > 0.5 ? ' left' : '')} role="dialog" aria-label={upgHold.def.name} {...swUnit}>
           <UpgradePanel sellAsk={sellAsk} trySell={trySell} game={game} t={upgHold} cash={snap.cash} onClose={() => { game.selected = -1; game.emit(); }} pin={{ on: pinUnit, toggle: () => { audio.play('click', 0.6); setPinUnit((v) => !v); } }} top={<PauseSeg data={data} update={update} />} />
         </aside>
+      )}
+      {snap.draft && !snap.over && (
+        <Draft title="Reinforcements" sub={`Draft ${snap.draft.n + 1} of 4: choose two towers to add for the rest of this map. The one you leave can show up again.`} pick={2} cta="Add to my roster"
+          opts={snap.draft.cards.map((c) => { const d = TOWERS[c.id]; return { id: c.id, name: `${d.name} · $${game.towerCost(d)}`, desc: `${c.why}. ${d.desc}`, img: towerIcon(d, 72), color: CATEGORIES.find((x) => x.id === d.cat)?.color }; })}
+          onDone={(ids) => { game.pickDraft(ids); setSnap(game.snapshot()); }} />
       )}
       {draft === 'rule' && (
         <Draft title="Draft a rule" sub="Roguelite: pick the twist for this run. You will also draft a perk every 10 rounds."

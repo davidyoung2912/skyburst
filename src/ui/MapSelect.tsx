@@ -17,7 +17,7 @@ import { missionFor, PLAY_MODES, PlayMode, SLOT_NAME } from '../game/mission';
 import { Back, Close, Lock, Shuffle, Star } from './icons';
 import { RegenMaps } from './RegenMaps';
 import { ResetGameModalButton } from './ResetGame';
-import { buyPerk, hasPerk, mapsCleared, medalsEarned, medalsFree, PER_CLEAR, PERKS, ROSTER_SIZE, STARTERS, TOTAL_MAPS } from './meta';
+import { buyPerk, hasPerk, mapsCleared, medalsEarned, medalsFree, PERKS, STARTERS, TOTAL_MAPS } from './meta';
 import { isUnlocked, Save, shuffleWaves, waveSetOf } from './store';
 import { Ai, DiffIcon } from './AnimIcons';
 import { roundSaves, RoundSave } from '../game/roundsave';
@@ -301,7 +301,7 @@ export function MapSelect({ data, update, onBack, onStart, onCode, onLoad, initi
         </div>
       </header>
       <div className="territory-row">
-        <span className="territory">Territory saved: <b>{mapsCleared(data)}</b> of {TOTAL_MAPS} maps · <b>{data.allTowers ? 'all' : STARTERS.length + Math.min(mapsCleared(data) * PER_CLEAR, ROSTER_SIZE - STARTERS.length)}</b> towers unlocked</span>
+        <span className="territory">Territory saved: <b>{mapsCleared(data)}</b> of {TOTAL_MAPS} maps · {data.allTowers ? <b>all towers open</b> : <>start with <b>{STARTERS.length}</b> towers and draft more mid-run</>}</span>
         <span className="tr-btns">
           <ResetGameModalButton />
         <button className="btn btn-ghost workshop-btn" onClick={() => { audio.play('click'); setShop(true); }}><Ai k="hammer" />Workshop · {medalsFree(data)}★</button>
@@ -316,7 +316,7 @@ export function MapSelect({ data, update, onBack, onStart, onCode, onLoad, initi
             <ul className="perks">{PERKS.map((p) => { const own = hasPerk(data, p.id), can = medalsFree(data) >= p.cost; return (
               <li key={p.id} className={own ? 'own' : ''}><span><b>{p.name}</b><small>{p.desc}</small></span>
                 {own ? <em>Owned</em> : <button className="btn btn-ghost" disabled={!can} onClick={() => { audio.play('click'); update((sv) => buyPerk(sv, p.id)); }}>{p.cost}★</button>}</li>); })}</ul>
-            <label className="unlock"><input type="checkbox" checked={!!data.allTowers} onChange={(e) => update((sv) => ({ ...sv, allTowers: e.target.checked }))} /> Unlock all towers now (skip roster pacing)</label>
+            <label className="unlock"><input type="checkbox" checked={!!data.allTowers} onChange={(e) => update((sv) => ({ ...sv, allTowers: e.target.checked }))} /> Skip drafts: every tower is available from the start</label>
             <div className="menu-col"><button className="btn btn-play" onClick={() => setShop(false)}><Ai k="check" />Done</button></div>
           </div>
         </div>

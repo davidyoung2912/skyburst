@@ -4,8 +4,12 @@ import { counterTowers, vsBalloon } from '../game/intel';
 import type { BalloonDef, TowerDef } from '../game/types';
 import type { Game } from '../game/engine';
 import type { Save } from './store';
+import { styleOfMap } from '../game/styles';
 
-/** ───── Roster pacing: start with 12 towers, unlock 2 more per map cleared ───── */
+/** ───── Roster: 12 starters (8 core + 4 style slots), more arrive through in-run drafts ───── */
+export const CORE = ['needle', 'cannon', 'tack', 'glue', 'spikes', 'mine', 'mortar', 'longshot'];
+/** The roster a campaign map starts with. */
+export const startersFor = (mapIdx: number): string[] => [...CORE, ...styleOfMap(mapIdx).slots];
 export const STARTERS = ['needle', 'cannon', 'frost', 'tack', 'glue', 'spikes', 'mine', 'drum', 'mortar', 'coil', 'beacon', 'longshot'];
 /** New support units that unlock earlier than their place in the list (id, position in the locked order). */
 const EARLY: [string, number][] = [['forecaster', 4], ['decoy', 10], ['yard', 16]];
@@ -15,29 +19,21 @@ export const PER_CLEAR = 2;
 export const ROSTER_SIZE = STARTERS.length + REST.length;
 export const mapsCleared = (s: Save) => Object.entries(s.medals).filter(([k, v]) => +k < 50 && v.length > 0).length;
 export const allTowersOn = (s: Save) => !!s.allTowers;
-export function unlockedTowers(s: Save): Set<string> | null {
+/** Towers a campaign map starts with (null = everything, for players who skip drafts). Drafts add to it during the run. */
+export function unlockedTowers(s: Save, mapIdx = 0): Set<string> | null {
   if (s.allTowers) return null;
-  const n = mapsCleared(s) * PER_CLEAR;
-  return new Set([...STARTERS, ...REST.slice(0, n)]);
+  return new Set(startersFor(mapIdx));
 }
-export const towersLeft = (s: Save) => Math.max(0, REST.length - mapsCleared(s) * PER_CLEAR);
+export const towersLeft = (_s: Save) => 0;
 /** Tower ids newly unlocked by clearing one more map. */
-export const nextUnlocks = (clearedBefore: number) => REST.slice(clearedBefore * PER_CLEAR, clearedBefore * PER_CLEAR + PER_CLEAR);
+export const nextUnlocks = (_clearedBefore: number): string[] => [];
 
 /** When no tower you own can hurt a balloon at all, say which counter unlocks soonest, so a loss reads as pacing and not as a mistake. */
 export function lockedCounterHint(unlocked: Set<string> | null, b: BalloonDef): string | null {
   if (!unlocked) return null;
   const hits = (t: TowerDef) => vsBalloon(computeStats(t, [0, 0, 0]), b) > 0;
   if (TOWER_LIST.some((t) => unlocked.has(t.id) && hits(t))) return null;
-  const cleared = Math.max(0, Math.round((unlocked.size - STARTERS.length) / PER_CLEAR));
-  let best: { name: string; ahead: number } | null = null;
-  for (const t of counterTowers(b, 5)) {
-    const i = REST.indexOf(t.id); if (i < 0) continue;
-    const ahead = Math.floor(i / PER_CLEAR) + 1 - cleared;
-    if (ahead >= 1 && (!best || ahead < best.ahead)) best = { name: t.name, ahead };
-  }
-  if (!best) return null;
-  return `None of the towers you own can hurt it yet, but ${best.name} unlocks ${best.ahead === 1 ? 'after your next map' : `after ${best.ahead} more maps`}.`;
+  return 'None of the towers you own can hurt it yet. The next draft will offer a counter, so pick it.';
 }
 
 /** ───── Run score ───── */

@@ -9,6 +9,7 @@ import { AbilityId, BalloonDef, Difficulty, DmgType, MapDef, Stats, TargetMode, 
 import { CARD_BY_ID } from './mission';
 import { applyScheduleMods, genSchedule, genWave, roundIntro, RoundPlan, withPace } from './waves';
 import { genStyledSchedule, styledIntro } from './styledWaves';
+import { DraftOffer, draftRounds, makeDraft } from './drafts';
 import { Mods, PERKS } from './challenges';
 import { FIELD_BY_ID, fieldUpCost } from './field';
 import { STRIKE_BY_ID, STRIKE_MAX, strikeRadius, strikeUpCost } from './ordnance';
@@ -85,7 +86,7 @@ export interface Vortex { x: number; y: number; life: number; max: number; r: nu
 export interface Snapshot {
   cash: number; lives: number; round: number; total: number; roundActive: boolean; speed: number; paused: boolean;
   obj: { kind: 'defend' | 'escort' | 'clock'; t: number; hp: number; max: number; done: number; lost: number; maxLost: number; cart: number } | null;
-  over: '' | 'win' | 'lose'; selected: number; selBalloon: number; pops: number; auto: boolean; intro: string | null; freeplay: boolean; notices: { id: number; text: string }[];
+  over: '' | 'win' | 'lose'; selected: number; selBalloon: number; pops: number; auto: boolean; intro: string | null; freeplay: boolean; notices: { id: number; text: string }[]; draft: DraftOffer | null;
 }
 
 type Listener = () => void;
@@ -322,7 +323,7 @@ export class Game {
   emit() { for (const l of this.listeners) l(); }
 
   snapshot(): Snapshot {
-    return { obj: this.obj ? { kind: this.obj.kind, t: Math.max(0, Math.ceil(this.obj.t)), hp: Math.ceil(this.obj.hp), max: this.obj.max, done: this.obj.done, lost: this.obj.lost, maxLost: this.obj.maxLost, cart: this.obj.cart ? Math.max(0, this.obj.cart.hp / this.obj.cart.maxHp) : -1 } : null, cash: Math.floor(this.cash), lives: this.lives, round: this.round, total: this.total, roundActive: this.roundActive, speed: this.speed, paused: this.paused, over: this.over, selected: this.selected, selBalloon: this.selBalloon, pops: this.pops, auto: this.auto, intro: this.introT > 0 ? this.intro : null, freeplay: this.freeplay, notices: this.notices.map((n) => ({ id: n.id, text: n.text })) };
+    return { obj: this.obj ? { kind: this.obj.kind, t: Math.max(0, Math.ceil(this.obj.t)), hp: Math.ceil(this.obj.hp), max: this.obj.max, done: this.obj.done, lost: this.obj.lost, maxLost: this.obj.maxLost, cart: this.obj.cart ? Math.max(0, this.obj.cart.hp / this.obj.cart.maxHp) : -1 } : null, cash: Math.floor(this.cash), lives: this.lives, round: this.round, total: this.total, roundActive: this.roundActive, speed: this.speed, paused: this.paused, over: this.over, selected: this.selected, selBalloon: this.selBalloon, pops: this.pops, auto: this.auto, intro: this.introT > 0 ? this.intro : null, freeplay: this.freeplay, notices: this.notices.map((n) => ({ id: n.id, text: n.text })), draft: this.draftOffer };
   }
 
   // ───────────── Economy / placement ─────────────
@@ -455,12 +456,22 @@ export class Game {
   perks = { early: 1, xp: 1, ab: 1 };
   /** Towers still locked by roster pacing (null = no limit). Set by the screen from the player's progress. */
   unlocked: Set<string> | null = null;
+  /** Tower drafts (campaign classic): the offer waiting for a choice, and how many have been taken. */
+  draftOffer: DraftOffer | null = null; draftsDone = 0;
+  draftOn() { return !!this.unlocked && !!this.mods.styled && this.map.idx < 50; }
+  pickDraft(ids: string[]) {
+    if (!this.draftOffer || !this.unlocked) return;
+    for (const id of ids.slice(0, 2)) this.unlocked.add(id);
+    this.draftOffer = null; this.draftsDone++;
+    this.say('Reinforcements ready: ' + ids.map((i) => TOWERS[i]?.name).join(' and ') + '.', 4);
+    this.emit();
+  }
   towerBlock(def: TowerDef): string | null {
     const m = this.mods;
     if (this.restrict === 'noPlace' && this.roundActive) return 'Round goal: no new towers until the round ends';
     if (isHero(def.id) && this.towers.some((t) => isHero(t.def.id))) return 'You can field one hero at a time';
     if (isHero(def.id) && (m.cats || m.ids)) return 'Heroes are not allowed in this challenge';
-    if (this.unlocked && !isHero(def.id) && !this.unlocked.has(def.id)) return 'Locked: clear more maps to unlock';
+    if (this.unlocked && !isHero(def.id) && !this.unlocked.has(def.id)) return 'Locked: a draft will offer more towers';
     if (m.cats && !m.cats.includes(def.cat)) return 'Not allowed in this challenge';
     if (m.ids && !m.ids.includes(def.id)) return 'Not in your loadout';
     if (m.towerCap && this.towers.length >= m.towerCap) return `Tower limit reached (${m.towerCap})`;
@@ -706,7 +717,7 @@ export class Game {
   }
   startRound(early = false) {
     this.roundT0 = this.time; this.fx.roundPeak = 0;
-    if ((this.roundActive && !early) || this.over || this.perkChoices) return;
+    if ((this.roundActive && !early) || this.over || this.perkChoices || this.draftOffer) return;
     this.notices.length = 0; this.introT = 0; this.intro = null; this.bannerT = 0;   // every toast closes the moment the next round (or its goals page) begins
     if (!early && this.goalsOn && !this.goalsOff && !this.auto && !this.mods.rush && this.round + 1 >= 3 && this.round < this.total && this.goalsFor !== this.round + 1) { this.goalOffer = this.makeOffer(); this.emit(); return; }
     if (early) this.checkpoint = null; else this.takeCheckpoint();   // early-sent rounds cannot be replayed
@@ -873,6 +884,7 @@ export class Game {
       }
     }
     this.spikes = this.spikes.filter((s) => s.life > 5);
+    if (this.draftOn() && !this.freeplay && this.round < this.total) { const dr = draftRounds(this.total); if (dr.includes(this.round + 1)) { this.draftOffer = makeDraft(this.map.idx, this.total, this.waveSet, dr.indexOf(this.round + 1), this.round + 1, this.unlocked!); this.say('Reinforcements: choose two new towers.', 4); } }
     if (this.round === this.total && !this.freeplay) {
       this.over = 'win';
       this.settleVisuals();   // the final round is done: quiet the board before the victory screen
