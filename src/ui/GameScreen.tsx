@@ -103,7 +103,8 @@ export function GameScreen({ mapIdx, diff, data, update, onQuit, onRestart, onNe
   const game = useMemo(() => {
     const base: Mods = chal?.mods ?? { ...(len && len !== 'normal' ? { rounds: lenRounds(diff, len) } : {}), ...(dz ? { ...missionMods(dailyMission(mapIdx, dz.rule, dz.enemy)), ...(wild && TWIST_BY_ID[wild] ? TWIST_BY_ID[wild].mods : {}) } : mode && mode !== 'classic' ? missionMods(missionFor(mapIdx, mode)) : {}) };
     const cust = !chal && !dz && !practice ? getDif(data) : null;
-    const g = new Game(mapIdx, diff, waveSet, cust ? mergeDif(base, cust) : base);
+    const mb: Mods = cust ? mergeDif(base, cust) : base;
+    const g = new Game(mapIdx, diff, waveSet, !chal && !dz && !practice && mapIdx < 50 ? { ...mb, styled: true } : mb);
     if (cust) { g.sellMul = cust.sell; g.leakMul = cust.leak; g.userMul = difFactor(cust); g.bossMul = cust.boss; g.raidHpMul = cust.raidHp; g.heroXpMul = cust.heroXp; g.camoMode = cust.camo < 1 ? 'rare' : cust.camo > 1 ? 'common' : 'normal'; }
     g.speed = data.gameSpeed ?? 1;
     return g;
@@ -122,7 +123,7 @@ export function GameScreen({ mapIdx, diff, data, update, onQuit, onRestart, onNe
   }, [game]); // eslint-disable-line
   game.goalsOn = !chal && !daily && !data.goalsOff && !practice;
   game.raidersOn = !chal && !daily && !practice && !data.raidersOff;
-  { const mf = data.momFreq ?? 'normal'; game.momentsOn = !chal && !daily && !practice && mf !== 'off'; game.momGap = mf === 'rare' ? 1.9 : mf === 'busy' ? 0.65 : mf === 'chaos' ? 0.4 : 1; game.momOff = new Set(data.momOff ?? []); game.rewardMul = data.rewardSize === 'small' ? 0.6 : data.rewardSize === 'big' ? 1.5 : 1; game.tapMul = data.tapForgive === 'small' ? 0.9 : data.tapForgive === 'large' ? 1.6 : 1.2; game.warnMul = data.warnTime === 'short' ? 0.7 : data.warnTime === 'long' ? 1.6 : 1; game.slowOnMoment = !!data.slowMo; game.floatMode = data.floatText ?? 'all'; game.autoNext = data.autoNext ?? 0; game.earlyMode = data.earlyMode ?? 'normal'; game.raidMul = data.raidFreq === 'rare' ? 1.8 : data.raidFreq === 'often' ? 0.6 : 1; }
+  { const mf = data.momFreq ?? 'normal'; game.momentsOn = !chal && !daily && !practice && mf !== 'off'; game.momGap = mf === 'rare' ? 1.9 : mf === 'busy' ? 0.65 : mf === 'chaos' ? 0.4 : 1; game.momOff = new Set(data.momOff ?? []); game.rewardMul = data.rewardSize === 'small' ? 0.6 : data.rewardSize === 'big' ? 1.5 : 1; { const cp = data.comboPay ?? 'auto'; game.comboMode = cp !== 'auto' ? cp : game.diff.id === 'easy' ? 'light' : game.diff.id === 'medium' ? 'rare' : 'off'; const pm = data.perfectMedals ?? 'auto'; game.perfectMode = pm === 'on' ? 'classic' : pm === 'off' ? 'off' : game.diff.id === 'easy' ? 'light' : 'off'; } game.tapMul = data.tapForgive === 'small' ? 0.9 : data.tapForgive === 'large' ? 1.6 : 1.2; game.warnMul = data.warnTime === 'short' ? 0.7 : data.warnTime === 'long' ? 1.6 : 1; game.slowOnMoment = !!data.slowMo; game.floatMode = data.floatText ?? 'all'; game.autoNext = data.autoNext ?? 0; game.earlyMode = data.earlyMode ?? 'normal'; game.raidMul = data.raidFreq === 'rare' ? 1.8 : data.raidFreq === 'often' ? 0.6 : 1; }
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sellAsk, setSellAsk] = useState(-1);
   const trySell = (uid: number) => { if (data.confirmSell !== false && sellAsk !== uid) { setSellAsk(uid); window.setTimeout(() => setSellAsk((v) => (v === uid ? -1 : v)), 2500); return; } setSellAsk(-1); game.sell(uid); };

@@ -8,6 +8,7 @@ import { canUpgrade, computeStats, TOWERS, upAt, LEGEND_TIER, MAX_TIER } from '.
 import { AbilityId, BalloonDef, Difficulty, DmgType, MapDef, Stats, TargetMode, TowerDef } from './types';
 import { CARD_BY_ID } from './mission';
 import { applyScheduleMods, genSchedule, genWave, roundIntro, RoundPlan, withPace } from './waves';
+import { genStyledSchedule, styledIntro } from './styledWaves';
 import { Mods, PERKS } from './challenges';
 import { FIELD_BY_ID, fieldUpCost } from './field';
 import { STRIKE_BY_ID, STRIKE_MAX, strikeRadius, strikeUpCost } from './ordnance';
@@ -191,6 +192,8 @@ export class Game {
   flare: { d0: number; d1: number; t: number } | null = null; flareT = 30;
   chain: { pts: { x: number; y: number }[]; next: number; t: number } | null = null; chainT = 35;
   merchant: { uid: number; path: number; full: number } | null = null; merchantT = 1e9;
+  /** Combo payout level (resolved from the setting and difficulty before the map starts). The meter always runs; only 'classic' keeps the old rich rewards. */
+  comboMode: 'off' | 'rare' | 'light' | 'classic' = 'classic'; perfectMode: 'off' | 'light' | 'classic' = 'classic'; roundPopCash = 0; comboPays = 0;
   roundCombo = 0; perfects = 0; perfectBonus = 0; fcKind = ''; fcT = 1e9;
   raidersOn = false; raidT = 14; private raidUid = 1; private raidSeen = 0; private raidRound = -1;
   private rnd: () => number = Math.random;
@@ -307,7 +310,7 @@ export class Game {
     this.gcols = Math.ceil(W / 64); this.grows = Math.ceil(H / 64);   // sized after setBoard() so big maps are fully covered
     for (let i = 0; i < this.gcols * this.grows; i++) this.grid.push([]);
     this.pace = (mods.paceMul ?? 1) * (diffId === 'easy' ? 0.88 : 1);   // Easy also eases the wave pacing a little
-    this.schedule = withPace(this.pace, () => genSchedule(this.total, this.dIdx, this.map.entries.length, this.waveSet));
+    this.schedule = this.baseSchedule();
     if (mods.cunning || mods.storm || mods.gilded || mods.boss || mods.heist || mods.pool || mods.inject) this.schedule = applyScheduleMods(this.schedule, mods, this.dIdx, this.map.entries.length);
     this.insetTarget = regionInset(this.map.region, 1 / this.total);
     this.inset = [...this.insetTarget] as [number, number];
@@ -737,7 +740,7 @@ export class Game {
     this.roundTime = 0;
     if (!early) { this.gMaxProg = 0; this.gPlaced = 0; this.gSellBase = this.sells; this.gSnap = {}; for (const t of this.towers) this.gSnap[t.uid] = t.pops; this.gUpSpend = 0; this.gAbBase = this.abilityUses; this.goalResult = null; if (this.round > 1 && this.round % 5 === 0 && this.optCharges < 5) this.optCharges++; }
     this.roundActive = true;
-    this.intro = this.round <= this.total ? withPace(this.pace, () => roundIntro(this.round, this.total)) : null;
+    this.intro = this.round <= this.total ? (this.mods.styled ? styledIntro(this.map.idx, this.total, this.round) : withPace(this.pace, () => roundIntro(this.round, this.total))) : null;
     if (!this.intro && this.round <= this.total) {
       const nt = this.schedule[this.round - 1].newTypes.find((t) => !BALLOONS[t].hidden && !BALLOONS[t].blimp ? true : BALLOONS[t].mini);
       if (nt && this.round > 1) this.intro = BALLOONS[nt].name;
@@ -750,7 +753,7 @@ export class Game {
       const fc = early ? null : forecastFor(this.round, this.map.idx + this.waveSet, this.total); this.fcKind = fc ? fc.id : ''; this.fcT = 9 + R2() * 9;
       this.moodT = 18 + R2() * 20; this.flareT = 20 + R2() * 14; if (R2() > 0.3 || this.round < 4) this.flareT = 1e9; this.chainT = 14 + R2() * 25; if (this.round < 5 || R2() > 0.6) this.chainT = 1e9;
       this.bountyT = this.round >= 3 && R2() < 0.55 ? 4 + R2() * 6 : 1e9; this.bountyLine = -1; this.escortT = this.round >= 8 && R2() < 0.3 ? 8 + R2() * 14 : 1e9; this.escortLine = -1;
-      this.merchantT = this.round >= 4 && R2() < 0.35 ? 12 + R2() * 20 : 1e9; if (!early) this.roundCombo = 0; }
+      this.merchantT = this.round >= 4 && R2() < 0.35 ? 12 + R2() * 20 : 1e9; if (!early) { this.roundCombo = 0; this.roundPopCash = 0; this.comboPays = 0; } }
     if (this.twist) this.say(this.twist.icon + ' ' + this.twist.name + ': ' + this.twist.blurb, 4);
     audio.play('wave');
     this.emit();
@@ -829,7 +832,7 @@ export class Game {
     const bonus = Math.round((100 + this.round) * this.compress * (this.mods.cashMul ?? 1) * this.perk.income) * (this.twist?.id === 'bounty' ? 2 : 1);
     this.clearMoments();
     let perfect = 0;
-    if (this.momentsOn && !this.momOff.has('perfect') && !this.over && this.roundLeaked === 0 && this.roundCombo >= 20) { this.perfects++; this.perfectBonus = Math.min(60, this.perfectBonus + 5); perfect = 1; this.st('perfect'); }
+    if (this.momentsOn && this.perfectMode !== 'off' && !this.momOff.has('perfect') && !this.over && this.roundLeaked === 0 && this.roundCombo >= 20) { this.perfects++; this.perfectBonus = this.perfectMode === 'light' ? Math.min(15, this.perfectBonus + 3) : Math.min(60, this.perfectBonus + 5); perfect = 1; this.st('perfect'); }
     this.cash += bonus + this.perfectBonus + (this.mods.stipend ?? 0);
     if (perfect) { this.say(`PERFECT ROUND! Medal ${this.perfects}: +$${this.perfectBonus} extra every round from now on.`, 4); audio.play('fanfare', 0.7); }
     this.fieldRoundEnd();
@@ -1114,7 +1117,7 @@ export class Game {
       }
       this.text(b.x, b.y - d.size - 12, 'PARASITES!', '#9aff6a', 12);
     }
-    this.cash += d.cash * mul * this.compress * (this.restrict === 'lean' ? 0.5 : 1) * (this.mods.popMul ?? 1) * this.perk.pop * (this.evSet.has('lucky') ? 1.5 : 1);
+    { const pay = d.cash * mul * this.popTaper() * this.compress * (this.restrict === 'lean' ? 0.5 : 1) * (this.mods.popMul ?? 1) * this.perk.pop * (this.evSet.has('lucky') ? 1.5 : 1); this.cash += pay; this.roundPopCash += pay; }
     this.pops++;
     { const fx = this.fx; fx.silence = 0; fx.burstN++; fx.binAcc++; const path = this.map.paths[b.lane]; if (path) { const rem = path.len - b.dist; if (rem > 0 && rem < fx.closest) fx.closest = rem; } if (d.hp > fx.bigPop) fx.bigPop = d.hp; this.cnt('popRbe', d.rbe ?? 1); }
     this.st('pop:' + d.id); if (b.gold) this.st('popGold'); if (b.camo) this.st('popCamo'); if (this.isCeramic(b)) this.st('popCeramic');
@@ -1154,8 +1157,8 @@ export class Game {
       audio.play('coin');
     }
     if (this.comboT > 0) this.combo++; else this.combo = 1;
-    this.comboT = 1.15; if (this.combo > this.roundCombo) this.roundCombo = this.combo;
-    if (this.momentsOn && !this.momOff.has('combo') && this.combo >= 10 && this.combo % 10 === 0) this.comboReward(b.x, b.y);
+    this.comboT = this.comboMode === 'rare' ? 0.8 : this.comboMode === 'light' ? 1.0 : 1.15; if (this.combo > this.roundCombo) this.roundCombo = this.combo;
+    if (this.momentsOn && !this.momOff.has('combo') && this.comboMode !== 'off' && (this.comboMode === 'classic' ? this.combo >= 10 && this.combo % 10 === 0 : this.combo === (this.comboMode === 'rare' ? 40 : 25))) this.comboReward(b.x, b.y);
     if (this.combo >= 5 && this.combo % 5 === 0) { this.text(b.x, b.y - 30, 'x' + this.combo + ' COMBO!', '#ffe066', 18 + Math.min(10, this.combo / 5)); this.ring(b.x, b.y, 8, 60 + this.combo, 0.5, '#ffe066', 4, true); for (let i = 0; i < 10; i++) this.part(b.x, b.y, (Math.random() - 0.5) * 260, -80 - Math.random() * 180, 0.9, 6, 4, ['#ffd23a', '#ff6ac8', '#4ad8ff', '#7aff9a'][i % 4], 14, 300, 0.4, true, Math.random() * 6, 6); }
     if (b.def.blimp) { this.hitStopT = Math.max(this.hitStopT, 0.22); this.shake = Math.max(this.shake, 16); this.text(b.x, b.y - b.def.size - 18, b.def.name.toUpperCase() + ' DOWN!', '#ffe066', 22); for (let i = 0; i < 40; i++) this.part(b.x, b.y, (Math.random() - 0.5) * 520, -120 - Math.random() * 360, 1.4, 7, 5, ['#ffd23a', '#ff6ac8', '#4ad8ff', '#7aff9a', '#ffffff'][i % 5], 14, 420, 0.4, true, Math.random() * 6, 8); }
     this.popFx(b);
@@ -2032,10 +2035,24 @@ export class Game {
   // ───────────── Round dynamics ─────────────
   forecastAhead(ahead = 0): Forecast | null { return this.momentsOn && !this.momOff.has('forecast') ? forecastFor(this.round + 1 + ahead, this.map.idx + this.waveSet, this.total) : null; }
   twistAhead(ahead = 0): Twist | null { return this.momentsOn && !this.momOff.has('twist') ? twistFor(this.round + 1 + ahead, this.map.idx + this.waveSet, this.total) : null; }
+  /** Pop-income multiplier by run progress (BTD6: 100% to round 50 of 60, then 50%, then steep cuts in Freeplay). */
+  popTaper(): number {
+    if (this.freeplay) return Math.max(0.05, 0.2 - 0.03 * Math.floor((this.round - this.total) / (this.total * 0.4)));
+    return this.round / this.total > 0.83 ? 0.5 : 1;
+  }
   private comboReward(x: number, y: number) {
-    const n = this.combo, amt = Math.round((Math.min(n, COMBO_PAY_CAP) * 3 + this.round * 2) * this.rewardMul);
+    const n = this.combo, mode = this.comboMode;
+    let amt = Math.round((Math.min(n, COMBO_PAY_CAP) * 3 + this.round * 2) * this.rewardMul);
+    if (mode !== 'classic') {
+      // rare and light: flat, capped per round and as a share of that round's pop income
+      const maxPays = mode === 'rare' ? 1 : 2, share = mode === 'rare' ? 0.02 : 0.04;
+      if (this.comboPays >= maxPays) return;
+      amt = Math.round(((mode === 'rare' ? 5 + this.round * 0.5 : 8 + this.round * 0.75) * this.rewardMul));
+      amt = Math.max(1, Math.min(amt, Math.round(Math.max(5, this.roundPopCash * share))));
+      this.comboPays++;
+    }
     this.cash += amt; this.text(x, y - 52, 'COMBO BONUS +$' + amt, '#ffd23a', 17);
-    if (n >= 30) {
+    if (n >= 30 && mode === 'classic') {
       let k = 0; for (const t of this.towers) { if (t.abilityCd > 0) { t.abilityCd = Math.max(0, t.abilityCd - 6); k++; } if (t.ab2Cd > 0) { t.ab2Cd = Math.max(0, t.ab2Cd - 6); k++; } }
       if (k) this.text(x, y - 74, 'Abilities -6s', '#8fe8ff', 14);
     }
@@ -4456,9 +4473,13 @@ export class Game {
   }
 
   // ───────────── Effects update ─────────────
+  /** Campaign maps use their style's authored curriculum; everything else keeps the generic generator. */
+  baseSchedule(): RoundPlan[] {
+    return withPace(this.pace, () => this.mods.styled && this.map.idx < 50 ? genStyledSchedule(this.total, this.map.idx, this.map.entries.length, this.waveSet) : genSchedule(this.total, this.dIdx, this.map.entries.length, this.waveSet));
+  }
   /** Rebuild the rounds that have not started yet after the mods change (Roguelite escalation). */
   refreshSchedule() {
-    const base = withPace(this.pace, () => genSchedule(this.total, this.dIdx, this.map.entries.length, this.waveSet));
+    const base = this.baseSchedule();
     const full = applyScheduleMods(base, this.mods, this.dIdx, this.map.entries.length);
     this.schedule = [...this.schedule.slice(0, this.round), ...full.slice(this.round)];
     this.emit();

@@ -3,6 +3,8 @@ import { Category, Difficulty } from './types';
 
 /** Rule twists a challenge can apply to a run. */
 export interface Mods {
+  /** campaign maps: use the map-style curriculum for waves (styledWaves.ts) */
+  styled?: boolean;
   startMul?: number; roundsMul?: number; paceMul?: number;   // player difficulty settings: starting cash and run length
   costMul?: number;             // player difficulty setting: tower and upgrade prices
   ids?: string[]; objective?: 'defend' | 'escort' | 'clock' | 'heist'; heist?: boolean; factions?: string[]; injectFrom?: number;               // only these tower ids may be built (Fixed Loadout)

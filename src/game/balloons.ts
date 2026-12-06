@@ -89,6 +89,29 @@ function rbe(id: string): number {
   return d.rbe;
 }
 for (const id in BALLOONS) rbe(id);
+
+/**
+ * Pop pay by strength (Red = $1). A layer pays its hit points times a small premium for properties that make it
+ * harder to deal with; blimp-class layers pay 40% (BTD6 pays blimps well below RBE). See docs/style-identity-plan.md §2.
+ * CASH_PER_RBE is the global calibration knob (tune with the headless harness).
+ */
+export const CASH_PER_RBE = 1;
+export const BLIMP_PAY_WEIGHT = 0.4;
+const KEEP_CASH = new Set(['gilded', 'echoghost', 'miragefake']);
+export function layerPremium(d: BalloonDef): number {
+  const any = d as any;
+  let L = 1 + Math.min(0.25, Math.max(0, (d.speed - 2.5) * 0.08));
+  if (d.camo) L += 0.3; if (d.regen) L += 0.2; if (d.noSlow) L += 0.15;
+  L += 0.1 * d.immune.length + 0.15 * (d.armor ?? 0);
+  if (d.shield) L += 0.3; if (d.heal) L += 0.3;
+  if (any.magnet || any.decoy || any.mirror || any.bomber || any.echo || any.pair || any.mimic || any.slip || any.sapper || any.burrow || any.parasite || any.seek || any.thief || any.chain || any.domino || any.storm || any.warden || any.hoard || any.brood) L += 0.25;
+  return L;
+}
+for (const id in BALLOONS) {
+  const d = BALLOONS[id];
+  if (KEEP_CASH.has(id)) continue;
+  d.cash = id === 'behemoth' ? 0 : d.hp * layerPremium(d) * (d.blimp ? BLIMP_PAY_WEIGHT : 1) * CASH_PER_RBE;
+}
 export const BALLOON_LIST = raw.filter((b) => !b.hidden).map((b) => BALLOONS[b.id]);
 
 /** Behaviour traits that can be attached to a group of regular balloons. */

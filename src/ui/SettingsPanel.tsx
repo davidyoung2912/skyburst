@@ -11,7 +11,7 @@ type Upd = (f: (s: Save) => Save) => void;
 const TAB_KEYS: Record<string, (keyof Save)[]> = {
   play: ['gameSpeed', 'autoNext', 'confirmSell', 'earlyMode', 'buildPause', 'raidersOff', 'raidFreq', 'goalsOff', 'bonusOff', 'quizOff'],
   diff: ['dif'],
-  moments: ['momFreq', 'momOff', 'rewardSize', 'tapForgive', 'warnTime', 'slowMo'],
+  moments: ['momFreq', 'momOff', 'rewardSize', 'comboPay', 'perfectMedals', 'tapForgive', 'warnTime', 'slowMo'],
   display: ['tapLarge', 'floatText', 'bigText', 'calmColors', 'reduceMotion'],
 };
 const PROFILE_KEYS = [...TAB_KEYS.play, ...TAB_KEYS.diff, ...TAB_KEYS.moments, ...TAB_KEYS.display];
@@ -116,6 +116,8 @@ export function SettingsPanel({ data, update, extra, startTab = 'play' }: { data
                 </div>
                 {MOMENTS.map((m) => <Toggle key={m.id} on={!off.has(m.id)} label={`${m.icon}  ${m.name}${HAZARDS.includes(m.id) ? '  (hazard)' : ''}`} tip={m.blurb} onClick={() => flip(m.id)} />)}
                 <Seg label="Reward size" tip="Scales cash from moments" value={data.rewardSize ?? 'normal'} opts={[{ id: 'small', label: 'Small' }, { id: 'normal', label: 'Normal' }, { id: 'big', label: 'Big' }]} onPick={(v) => update((s) => ({ ...s, rewardSize: v }))} />
+                <Seg label="Combo bonus" tip="Cash for long pop streaks. Auto: Light on Easy, Very rare on Medium, Off on Hard and Expert. Classic is the old rich payout." value={data.comboPay ?? 'auto'} opts={[{ id: 'auto', label: 'Auto' }, { id: 'off', label: 'Off' }, { id: 'rare', label: 'Very rare' }, { id: 'light', label: 'Light' }, { id: 'classic', label: 'Classic' }]} onPick={(v) => update((s) => ({ ...s, comboPay: v as any }))} />
+                <Seg label="Perfect Round medals" tip="Permanent per-round bonus for a leak-free round with a big combo. Auto: Light on Easy, otherwise off." value={data.perfectMedals ?? 'auto'} opts={[{ id: 'auto', label: 'Auto' }, { id: 'off', label: 'Off' }, { id: 'on', label: 'Classic' }]} onPick={(v) => update((s) => ({ ...s, perfectMedals: v as any }))} />
                 <Seg label="Tap forgiveness" tip="How close a tap must be to hit a moment" value={data.tapForgive ?? 'normal'} opts={[{ id: 'small', label: 'Precise' }, { id: 'normal', label: 'Normal' }, { id: 'large', label: 'Generous' }]} onPick={(v) => update((s) => ({ ...s, tapForgive: v }))} />
                 <Seg label="Warning time" tip="Notice before meteors, Sabotage and bosses" value={data.warnTime ?? 'normal'} opts={[{ id: 'short', label: 'Short' }, { id: 'normal', label: 'Normal' }, { id: 'long', label: 'Long' }]} onPick={(v) => update((s) => ({ ...s, warnTime: v }))} />
                 <Toggle on={!!data.slowMo} label="Slow motion on new moments" tip="Briefly slows the game when a moment appears so you can react" onClick={() => update((s) => ({ ...s, slowMo: !s.slowMo }))} />
