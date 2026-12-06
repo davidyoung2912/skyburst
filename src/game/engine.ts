@@ -10,6 +10,7 @@ import { CARD_BY_ID } from './mission';
 import { applyScheduleMods, genSchedule, genWave, roundIntro, RoundPlan, withPace } from './waves';
 import { genStyledSchedule, styledIntro } from './styledWaves';
 import { DraftOffer, draftRounds, makeDraft } from './drafts';
+import { DIRECT_ATTACKS, lineBlocked, segSegDist } from './sight';
 import { roundXpPool, upgradeXpReq, xpFor } from './towerxp';
 import { styleTier } from './styles';
 import { Mods, PERKS } from './challenges';
@@ -435,6 +436,7 @@ export class Game {
     for (const rl of this.map.rails) if (segDist(x, y, rl) < PAD_R - 2 + r * 0.6) return false;
     if (distToPaths(this.map, x, y) < PATH_W / 2 + r - 4) return false;
     for (const o of this.map.obstacles) if (Math.hypot(o.x - x, o.y - y) < o.r * 0.8 + r) return false;
+    if (this.map.sight) for (const w of this.map.sight) if (segSegDist(x, y, x, y, w.x0, w.y0, w.x1, w.y1) < w.w + r) return false;
     for (const w of this.map.water) {
       const c = Math.cos(-w.rot), s = Math.sin(-w.rot);
       const dx = x - w.x, dy = y - w.y;
@@ -1469,9 +1471,11 @@ export class Game {
   pickTarget(t: Tower, range: number, exclude?: Set<number>): Balloon | null {
     const list = range > 5000 ? this.balloons : this.query(t.x, t.y, range, this.qbuf);
     let best: Balloon | null = null, bestV = -Infinity;
+    const sight = this.map.sight, direct = !!sight?.length && DIRECT_ATTACKS.has(t.s.attack);
     for (const b of list) {
       if (b.dead || b.under || b.dig || (b.def.fake && b.revealed) || (b.camo && !t.eCamo && b.exposedT <= 0) || b.x < -10 || b.y < -10 || b.x > W + 10 || b.y > H + 10) continue;
       if (exclude && exclude.has(b.uid)) continue;
+      if (direct && lineBlocked(sight, t.x, t.y, b.x, b.y)) continue;
       let v = 0;
       switch (t.target) {
         case 'first': v = this.progress(b); break;

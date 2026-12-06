@@ -1,3 +1,4 @@
+import { DIRECT_ATTACKS, lineBlocked } from './sight';
 import { BALLOONS as BALLOONS_BY_ID, SEEK_COL } from './balloons';
 import { drawRaiderBody } from './raiderArt';
 import { Game, Tower, Zone } from './engine';
@@ -149,6 +150,33 @@ export class Renderer {
     return [(px - this.ox) / this.k, (py - this.oy) / this.k];
   }
 
+  /** Line-of-sight walls, and (while placing a direct-fire tower) the stretches of track that spot cannot see. */
+  private drawSight(g: Game, ghost: Ghost | null) {
+    const sight = g.map.sight, x = this.x;
+    if (!sight?.length) return;
+    const th = THEMES[g.map.theme];
+    x.save(); x.lineCap = 'round';
+    for (const s of sight) {
+      x.strokeStyle = 'rgba(0,0,0,0.35)'; x.lineWidth = s.w * 2 + 8; x.beginPath(); x.moveTo(s.x0 + 3, s.y0 + 6); x.lineTo(s.x1 + 3, s.y1 + 6); x.stroke();
+      x.strokeStyle = '#3a3f4e'; x.lineWidth = s.w * 2 + 2; x.beginPath(); x.moveTo(s.x0, s.y0); x.lineTo(s.x1, s.y1); x.stroke();
+      x.strokeStyle = th.accent; x.globalAlpha = 0.8; x.lineWidth = 3; x.beginPath(); x.moveTo(s.x0, s.y0 - 3); x.lineTo(s.x1, s.y1 - 3); x.stroke(); x.globalAlpha = 1;
+    }
+    if (ghost && DIRECT_ATTACKS.has(TOWERS[ghost.defId].base.attack ?? 'proj')) {
+      const r = TOWERS[ghost.defId].base.range ?? 150;
+      if (r < 5000) {
+        let seen = 0, blind = 0;
+        x.fillStyle = 'rgba(255,70,70,0.85)';
+        for (const p of g.map.paths) for (let i = 0; i < p.pts.length; i += 12) {
+          const px = p.pts[i], py = p.pts[i + 1];
+          if (Math.hypot(px - ghost.x, py - ghost.y) > r) continue;
+          if (lineBlocked(sight, ghost.x, ghost.y, px, py)) { blind++; x.beginPath(); x.arc(px, py, 4, 0, 6.283); x.fill(); } else seen++;
+        }
+        if (seen + blind > 0) { x.fillStyle = '#fff'; x.font = 'bold 14px sans-serif'; x.textAlign = 'center'; x.fillText(`Sees ${Math.round((seen / (seen + blind)) * 100)}% of the track in range`, ghost.x, ghost.y - r - 8); }
+      }
+    }
+    x.restore();
+  }
+
   private curG!: Game;
   draw(g: Game, dt: number, ghost: Ghost | null, dragTarget: { x: number; y: number } | null = null) {
     this.curG = g;
@@ -209,6 +237,7 @@ export class Renderer {
     this.life.drawGround(x, g);
     this.dress.draw(x, g.map, t, Math.min(dt, 0.05));
     this.life.drawLight(x, g, Math.min(dt, 0.05));
+    this.drawSight(g, ghost);
 
     // decals
     for (const d of g.decals) {

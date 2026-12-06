@@ -1,6 +1,7 @@
-import { analyze, fitness, SET_PIECES } from './mapscore';
+import { analyze, fitness, SET_PIECES, TIERS } from './mapscore';
 import { BEST_J } from './bestseeds';
-import { CUSTOM_BASE, LARGE_BASE, Difficulty, FeatureId, MapDef, MapGadgets, Obstacle, PathInfo, Rail, WaterBody } from './types';
+import { lineBlocked, segSegDist } from './sight';
+import { CUSTOM_BASE, LARGE_BASE, Difficulty, FeatureId, MapDef, MapGadgets, Obstacle, PathInfo, Rail, SightBlocker, WaterBody } from './types';
 
 /** The board is 1200x720 on normal maps and larger on the big ones. W, H and the generator grid are live bindings: setBoard() switches them for the map being built or played. */
 export let W = 1200;
@@ -842,8 +843,73 @@ export function buildMap(idxIn: number, seed: number, opts: { j?: number; cands?
   const pondCover = water.length ? Math.max(...water.map((w) => reach(w.x, w.y))) : 0;
   const mainLen = paths[0].len;
   const spId = pondCover >= 0.2 * mainLen ? 'pond' : an.maxRun >= 850 ? 'gauntlet' : rev >= 7 ? 'serpent' : an.bestShare >= 0.72 && an.turns >= 5 ? 'wrap' : rev >= 4 ? 'hairpin' : G.junction ? 'crossroads' : 'meander';
-  const m: MapDef = { idx: idxIn, name: NAMES[idx], theme, seed, paths, entries, obstacles, water, rails, zones, region, features, gadgets: G, difficultyLabel: labels[Math.min(4, Math.floor(idx / 10))], setPiece: SET_PIECES[spId], analysis: an, breather, score: fitness(an, idx) };
+  const sight = idxIn < 50 && AREA === 1 ? placeSight(idxIn % 50, theme, paths, an.spots, obstacles, water, nearPath, rng(idxIn * 7331 + 11)) : [];
+  const m: MapDef = { idx: idxIn, name: NAMES[idx], theme, seed, paths, entries, obstacles, sight, water, rails, zones, region, features, gadgets: G, difficultyLabel: labels[Math.min(4, Math.floor(idx / 10))], setPiece: SET_PIECES[spId], analysis: an, breather, score: fitness(an, idx) };
   return m;
+}
+
+const SIGHT_KINDS = ['hedge', 'ridge', 'dune', 'iceWall', 'thicket', 'reef', 'pillar', 'basalt', 'wall', 'barrier'];
+/**
+ * Line-of-sight blockers (docs/style-identity-plan.md §8.3): walls placed to cut the lines from the best tower spots to the track,
+ * so the obvious "super spot" no longer sees everything. The count follows the tier and ramps across the five maps of a style.
+ * Every stretch of track must stay visible from several buildable points, or the blocker is dropped.
+ */
+function placeSight(idx: number, theme: number, paths: PathInfo[], spots: { x: number; y: number; cover: number }[], obstacles: Obstacle[], water: WaterBody[], nearPath: (x: number, y: number, pad: number) => boolean, R: () => number): SightBlocker[] {
+  const tier = idx < 10 ? 0 : idx < 25 ? 1 : idx < 40 ? 2 : 3, [lo, hi] = TIERS[tier].sight;
+  const want = Math.round(lo + (hi - lo) * ((idx % 5) / 4));
+  if (want <= 0) return [];
+  const samples: { x: number; y: number }[] = [];
+  for (const p of paths) for (let i = 0; i < p.pts.length; i += 20) samples.push({ x: p.pts[i], y: p.pts[i + 1] });
+  const top = spots.slice(0, 10);
+  const RANGE = 150;
+  const clear = (sx: number, sy: number, tx: number, ty: number, list: SightBlocker[]) => !lineBlocked(list, sx, sy, tx, ty);
+  // buildable grid used to check that no stretch of track becomes unreachable
+  const grid: { x: number; y: number }[] = [];
+  for (let x = 30; x < W; x += 30) for (let y = 30; y < H; y += 30) {
+    if (nearPath(x, y, PATH_W / 2 + 22) || obstacles.some((o) => Math.hypot(o.x - x, o.y - y) < o.r + 10) || water.some((w) => Math.hypot(w.x - x, w.y - y) < Math.max(w.rx, w.ry))) continue;
+    grid.push({ x, y });
+  }
+  const solvable = (list: SightBlocker[], near: SightBlocker) => {
+    const mx = (near.x0 + near.x1) / 2, my = (near.y0 + near.y1) / 2;
+    for (let si = 2; si < samples.length - 2; si++) {
+      const s = samples[si]; let seen = 0;
+      if (Math.hypot(s.x - mx, s.y - my) > 260) continue;   // only the road this wall can affect
+      for (const g of grid) { if (Math.hypot(g.x - s.x, g.y - s.y) <= RANGE && clear(g.x, g.y, s.x, s.y, list) && ++seen >= 3) break; }
+      if (seen < 3) return false;
+    }
+    return true;
+  };
+  const cands: { b: SightBlocker; v: number }[] = [];
+  for (let n = 0; n < 1600; n++) {
+    // aim: stand between a strong spot and a stretch of road it covers, turned across the line of fire
+    let cx: number, cy: number, a: number;
+    const sp = top[Math.floor(R() * Math.min(top.length, 8))];
+    const pts = sp ? samples.filter((q) => { const d = Math.hypot(q.x - sp.x, q.y - sp.y); return d > 70 && d <= RANGE; }) : [];
+    if (sp && pts.length) { const q = pts[Math.floor(R() * pts.length)], f = 0.35 + R() * 0.25; cx = sp.x + (q.x - sp.x) * f; cy = sp.y + (q.y - sp.y) * f; a = Math.atan2(q.y - sp.y, q.x - sp.x) + Math.PI / 2 + (R() - 0.5) * 0.6; }
+    else { cx = 60 + R() * (W - 120); cy = 60 + R() * (H - 120); a = R() * Math.PI; }
+    const hl = 45 + R() * 45, w = 9;
+    const b: SightBlocker = { x0: cx - Math.cos(a) * hl, y0: cy - Math.sin(a) * hl, x1: cx + Math.cos(a) * hl, y1: cy + Math.sin(a) * hl, w, kind: SIGHT_KINDS[theme] };
+    const pad = PATH_W / 2 + w + 10;
+    if ([0, 0.25, 0.5, 0.75, 1].some((k) => nearPath(b.x0 + (b.x1 - b.x0) * k, b.y0 + (b.y1 - b.y0) * k, pad))) continue;
+    if (b.x0 < 20 || b.x1 < 20 || b.x0 > W - 20 || b.x1 > W - 20 || b.y0 < 20 || b.y1 < 20 || b.y0 > H - 20 || b.y1 > H - 20) continue;
+    if (water.some((q) => segSegDist(q.x, q.y, q.x, q.y, b.x0, b.y0, b.x1, b.y1) < Math.max(q.rx, q.ry))) continue;
+    // value: track px that the strongest spots lose
+    let v = 0;
+    top.forEach((s, rank) => { for (const p of samples) if (Math.hypot(p.x - s.x, p.y - s.y) <= RANGE && !clear(s.x, s.y, p.x, p.y, [b])) v += 20 / (1 + rank * 0.5); });
+    if (top.slice(0, 4).some((s) => segSegDist(s.x, s.y, s.x, s.y, b.x0, b.y0, b.x1, b.y1) < b.w + 34)) continue;   // never build the wall on top of the spot it is meant to blind
+    if (v > 0) cands.push({ b, v });
+  }
+  cands.sort((x, y) => y.v - x.v);
+  const out: SightBlocker[] = [];
+  for (const c of cands) {
+    if (out.length >= want) break;
+    if (out.some((o) => segSegDist(o.x0, o.y0, o.x1, o.y1, c.b.x0, c.b.y0, c.b.x1, c.b.y1) < 70)) continue;
+    if (!solvable([...out, c.b], c.b)) continue;
+    out.push(c.b);
+  }
+  // the walls replace any scenery they touch
+  for (let i = obstacles.length - 1; i >= 0; i--) if (out.some((b) => segSegDist(obstacles[i].x, obstacles[i].y, obstacles[i].x, obstacles[i].y, b.x0, b.y0, b.x1, b.y1) < b.w + obstacles[i].r)) obstacles.splice(i, 1);
+  return out;
 }
 
 export function segDist(x: number, y: number, r: { x0: number; y0: number; x1: number; y1: number }) {

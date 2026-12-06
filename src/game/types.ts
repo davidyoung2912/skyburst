@@ -220,6 +220,9 @@ export interface PathInfo {
 
 export interface Rail { x0: number; y0: number; x1: number; y1: number; period: number; phase: number; }
 
+/** A wall that blocks the line of fire of direct-fire towers (a capsule: segment plus half-width). */
+export interface SightBlocker { x0: number; y0: number; x1: number; y1: number; w: number; kind: string }
+
 export interface MapDef {
   idx: number;
   /** custom maps: difficulty depth (0-49 equivalent) used for scaling instead of idx */
@@ -234,6 +237,8 @@ export interface MapDef {
   /** Paths balloons spawn on (one per entrance). */
   entries: number[];
   obstacles: Obstacle[];
+  /** line-of-sight blockers (campaign maps) */
+  sight?: SightBlocker[];
   water: WaterBody[];
   rails: Rail[];
   zones: { pts: [number, number][]; kind: 1 | 2 }[];

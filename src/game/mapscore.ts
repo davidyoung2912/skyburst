@@ -50,10 +50,12 @@ export const SOLID_PX = 420;
 export const TIERS = [
   // name | heroMin: px of track the best spot should reach (before lane scaling) | heroSlack: how far past that is too much
   // solid: share of the ground that is a solid position | length px [lo,hi] | open: share of ground that can be built on
-  { name: 'Beginner', heroMin: 640, heroSlack: 0.35, solid: 0.14, len: [2600, 3400], open: [0.55, 1] },
-  { name: 'Intermediate', heroMin: 640, heroSlack: 0.45, solid: 0.14, len: [2000, 2900], open: [0.5, 1] },
-  { name: 'Advanced', heroMin: 660, heroSlack: 0.6, solid: 0.16, len: [1300, 2300], open: [0.4, 1] },
-  { name: 'Expert', heroMin: 620, heroSlack: 0.45, solid: 0.12, len: [800, 1700], open: [0.3, 1] },
+  // bestCap: the most track one tower may cover (share) | sight: how many line-of-sight blockers the map gets [lo,hi]
+  // Lengths are shorter than the first pack: BTD6 §8.1 difficulty comes from track length, entrances, build space and line of sight.
+  { name: 'Beginner', heroMin: 640, heroSlack: 0.35, solid: 0.14, len: [2200, 3000], open: [0.55, 1], bestCap: 0.45, sight: [0, 1] },
+  { name: 'Intermediate', heroMin: 640, heroSlack: 0.45, solid: 0.14, len: [1500, 2300], open: [0.48, 1], bestCap: 0.55, sight: [1, 3] },
+  { name: 'Advanced', heroMin: 660, heroSlack: 0.6, solid: 0.16, len: [1000, 1700], open: [0.38, 1], bestCap: 0.62, sight: [3, 5] },
+  { name: 'Expert', heroMin: 620, heroSlack: 0.45, solid: 0.12, len: [650, 1200], open: [0.28, 1], bestCap: 0.55, sight: [4, 7] },
 ] as const;
 export const tierOf = (idx: number) => (idx < 10 ? 0 : idx < 25 ? 1 : idx < 40 ? 2 : 3);
 
@@ -150,6 +152,8 @@ export function fitness(a: Analysis, idx: number): number {
   f -= 0.8 * (4 - a.quarters) / 4;
   const lo = t.len[0], hi = t.len[1];
   f -= 1.0 * Math.max(0, (lo - a.len) / lo) + 1.0 * Math.max(0, (a.len - hi) / hi);
+  // 3b. no single tower may cover most of the road (converging lanes made late maps easy)
+  f -= 3.0 * Math.max(0, (a.bestShare - t.bestCap) / 0.2);
   // 4. composition: no big blank holes, the track is not lopsided, nearly all the board is within reach
   f -= 1.4 * Math.max(0, (a.deadR - 190) / 100);
   f -= 2.5 * Math.max(0, a.skew - 0.16);
