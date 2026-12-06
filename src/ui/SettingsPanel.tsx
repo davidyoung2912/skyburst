@@ -9,7 +9,7 @@ import { DIF_PRESETS, DIF_ROWS, difFactor, getDif, isDefaultDif } from './diffSe
 
 type Upd = (f: (s: Save) => Save) => void;
 const TAB_KEYS: Record<string, (keyof Save)[]> = {
-  play: ['gameSpeed', 'autoNext', 'confirmSell', 'earlyMode', 'buildPause', 'raidersOff', 'raidFreq', 'goalsOff', 'bonusOff', 'quizOff'],
+  play: ['briefing', 'gameSpeed', 'autoNext', 'confirmSell', 'earlyMode', 'buildPause', 'raidersOff', 'raidFreq', 'goalsOff', 'bonusOff', 'quizOff'],
   diff: ['dif'],
   moments: ['momFreq', 'momOff', 'rewardSize', 'comboPay', 'perfectMedals', 'tapForgive', 'warnTime', 'slowMo'],
   display: ['tapLarge', 'floatText', 'bigText', 'calmColors', 'reduceMotion'],
@@ -73,6 +73,7 @@ export function SettingsPanel({ data, update, extra, startTab = 'play' }: { data
         {tab === 'play' && (
           <div className="opt-grid">
             <Seg label="Starting game speed" tip="Speed used when a map starts" value={String(data.gameSpeed ?? 1)} opts={[{ id: '1', label: '1x' }, { id: '2', label: '2x' }, { id: '3', label: '3x' }]} onPick={(v) => update((s) => ({ ...s, gameSpeed: Number(v) }))} />
+            <Seg label="Map briefing" tip="A summary of the balloons you will face and the towers that beat them, shown before a campaign map" value={data.briefing ?? 'first'} opts={[{ id: 'first', label: 'First play' }, { id: 'always', label: 'Always' }, { id: 'never', label: 'Never' }]} onPick={(v) => update((s) => ({ ...s, briefing: v as any }))} />
             <Seg label="Auto-start next round" tip="Starts the next round after a countdown. Tap Start to go sooner" value={String(data.autoNext ?? 0)} opts={[{ id: '0', label: 'Off' }, { id: '3', label: '3 s' }, { id: '5', label: '5 s' }, { id: '10', label: '10 s' }]} onPick={(v) => update((s) => ({ ...s, autoNext: Number(v) }))} />
             <Seg label="Early-call bonus" tip="Cash for calling the next round before the field is clear" value={data.earlyMode ?? 'normal'} opts={[{ id: 'off', label: 'Off' }, { id: 'normal', label: 'Normal' }, { id: 'boost', label: 'Boosted' }]} onPick={(v) => update((s) => ({ ...s, earlyMode: v }))} />
             <Toggle on={data.confirmSell !== false} label="Confirm before selling" tip="Tap Sell twice to avoid accidents" onClick={() => update((s) => ({ ...s, confirmSell: s.confirmSell === false }))} />
