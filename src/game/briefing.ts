@@ -12,10 +12,14 @@ import type { MapLength } from './maps';
 
 /** Everything the pre-map briefing shows, derived from the real schedule so it is always accurate. */
 export interface BriefBalloon { id: string; name: string; first: number; test: number | null; role: 'ladder' | 'signature' | 'borrowed' | 'blimp' | 'boss'; flags: string[]; counters: string[] }
+/** Matches BASE_SPEED in engine.ts: pixels per second for a speed-1 balloon. */
+const TRACK_BASE_SPEED = 70;
 export type Rating = 'strong' | 'ok' | 'weak';
 export interface Briefing {
   style: StyleProfile; total: number; balloons: BriefBalloon[]; drafts: number[];
   starters: { id: string; rating: Rating }[]; features: { name: string; tip: string }[]; lanes: number;
+  /** Seconds a plain red balloon takes to walk the shortest and longest road (track length is most of what makes a map hard). */
+  trackSecs: [number, number];
 }
 
 const flagsOf = (id: string): string[] => {
@@ -45,5 +49,6 @@ export function briefingFor(mapIdx: number, diff: Difficulty['id'], len: MapLeng
     return { id, rating };
   });
   const features = map.features.map((f) => ({ name: FEATURE_INFO[f].name, tip: FEATURE_INFO[f].tip }));
-  return { style, total, balloons, drafts: draftRounds(total), starters, features, lanes };
+  const redV = BALLOONS.red.speed * TRACK_BASE_SPEED, lens = map.paths.map((p) => p.len / redV);
+  return { style, total, balloons, drafts: draftRounds(total), starters, features, lanes, trackSecs: [Math.round(Math.min(...lens)), Math.round(Math.max(...lens))] };
 }

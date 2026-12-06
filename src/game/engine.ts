@@ -18,6 +18,11 @@ import { FIELD_BY_ID, fieldUpCost } from './field';
 import { STRIKE_BY_ID, STRIKE_MAX, strikeRadius, strikeUpCost } from './ordnance';
 import { EVENT_BY_ID, EVENTS, EventDef } from './events';
 import { twistFor, Twist, forecastFor, Forecast } from './twists';
+/** Income multipliers by run band (see incomeBand): pop pay, tower income, round bonus. */
+const POP_BAND = [1, 0.8, 0.5], TOWER_INCOME_BAND = [1, 0.9, 0.75], ROUND_BONUS_BAND = [1, 1, 0.85];
+/** Freeplay blimp/ceramic health rise per round past the win: [rounds in band, rise per round]. The last band is open-ended. */
+const FREEPLAY_HP: [number, number][] = [[20, 0.08], [30, 0.12], [50, 0.25], [Infinity, 0.5]];
+function bandSum(n: number, bands: [number, number][]) { let s = 0; for (const [len, k] of bands) { const m = Math.min(n, len); s += m * k; n -= m; if (n <= 0) break; } return s; }
 
 export const PARA_HP = 6;
 const BASE_SPEED = 70;
@@ -410,7 +415,15 @@ export class Game {
     return false;
   }
   /** Scales tower income like pop pay and the round bonus (Medium = 1), and tapers it over the last stretch of the run. */
-  econMul(): number { return (this.compress / 1.5) * (this.round / this.total > 0.83 ? 0.75 : 1); }
+  econMul(): number { return (this.compress / 1.5) * TOWER_INCOME_BAND[this.incomeBand()]; }
+  /** Income eases off in two steps: 0 = first 60% of the run, 1 = up to 83%, 2 = the last 17%. */
+  incomeBand(): 0 | 1 | 2 { const f = this.round / this.total; return f > 0.83 ? 2 : f > 0.6 ? 1 : 0; }
+  /** Freeplay (past the win): rounds beyond the finish line. */
+  freeplayRounds() { return this.freeplay ? Math.max(0, this.round - this.total) : 0; }
+  /** Blimp and ceramic health multiplier in freeplay; the per-round rise steepens in bands. */
+  freeplayHp(): number { return 1 + bandSum(this.freeplayRounds(), FREEPLAY_HP); }
+  /** Balloon speed multiplier in freeplay: +10% at 25 rounds past the win, then every 50 more, capped at 1.6x. */
+  fpSpeed(): number { const n = this.freeplayRounds(); return n < 25 ? 1 : Math.min(1.6, 1 + 0.1 * (1 + Math.floor((n - 25) / 50))); }
   bankDeposit(t: Tower) { return Math.round(t.s.bank * this.econMul()); }
   /** Value of one crate from this Orchard. */
   fruitValue(t: Tower) { return Math.max(1, Math.round(t.s.crop * this.econMul() / Math.max(1, t.s.cropN))); }
@@ -528,7 +541,7 @@ export class Game {
   partCap = 2600;
   /** Optimize charges (a few per run, +1 every 5 rounds) and whether this run used any assist. */
   optCharges = 3; assisted = false;
-  get rSpeed() { return this.restrict === 'fast' ? 1.2 : 1; }
+  get rSpeed() { return (this.restrict === 'fast' ? 1.2 : 1) * this.fpSpeed(); }
   makeOffer(): GoalOffer {
     const R = mulberry(((this.round + 1) * 977 + this.map.idx * 31 + this.waveSet) >>> 0);
     const pick = <T,>(a: T[], n: number) => { const c = [...a], o: T[] = []; while (o.length < n && c.length) o.push(c.splice(Math.floor(R() * c.length), 1)[0]); return o; };
@@ -945,7 +958,7 @@ export class Game {
         this.say(nx[0] > this.insetTarget[0] ? `Warning: the ${this.hazardName()} advances next round. Towers past the red line will be refunded.` : 'More land opens up next round!', 6);
       }
     }
-    const bonus = Math.round((100 + this.round) * this.compress * (this.mods.cashMul ?? 1) * this.perk.income) * (this.twist?.id === 'bounty' ? 2 : 1);
+    const bonus = Math.round((100 + this.round) * this.compress * ROUND_BONUS_BAND[this.incomeBand()] * (this.mods.cashMul ?? 1) * this.perk.income) * (this.twist?.id === 'bounty' ? 2 : 1);
     this.clearMoments();
     let perfect = 0;
     if (this.momentsOn && this.perfectMode !== 'off' && !this.momOff.has('perfect') && !this.over && this.roundLeaked === 0 && this.roundCombo >= 20) { this.perfects++; this.perfectBonus = this.perfectMode === 'light' ? Math.min(15, this.perfectBonus + 3) : Math.min(60, this.perfectBonus + 5); perfect = 1; this.st('perfect'); }
@@ -1079,7 +1092,7 @@ export class Game {
   spawnBalloon(type: string, lane: number, dist: number, camo = false, regen = false, fort = false, line?: number, tr = 0): Balloon {
     const def = BALLOONS[type];
     let hp = def.hp;
-    if (def.blimp || CERAMIC_CLASS.has(type)) hp = Math.round(hp * this.diff.hpMul * (def.blimp ? this.bossMul * (this.restrict === 'armor' ? 1.4 : 1) : 1) * (1 + this.dIdx * 0.004) * (this.freeplay ? 1 + (this.round - this.total) * 0.08 : 1));
+    if (def.blimp || CERAMIC_CLASS.has(type)) hp = Math.round(hp * this.diff.hpMul * (def.blimp ? this.bossMul * (this.restrict === 'armor' ? 1.4 : 1) : 1) * (1 + this.dIdx * 0.004) * this.freeplayHp());
     if (def.mini) hp = Math.round(hp * (0.2 + 2.1 * Math.pow(Math.min(1, this.round / Math.max(1, this.total)), 1.4)));
     if (fort) hp *= 2;
     const b: Balloon = {
@@ -2178,7 +2191,7 @@ export class Game {
   /** Pop-income multiplier by run progress (BTD6: 100% to round 50 of 60, then 50%, then steep cuts in Freeplay). */
   popTaper(): number {
     if (this.freeplay) return Math.max(0.05, 0.2 - 0.03 * Math.floor((this.round - this.total) / (this.total * 0.4)));
-    return this.round / this.total > 0.83 ? 0.5 : 1;
+    return POP_BAND[this.incomeBand()];
   }
   private comboReward(x: number, y: number) {
     const n = this.combo, mode = this.comboMode;

@@ -25,7 +25,7 @@ export function Briefing({ map, diff, len, waveSet, pace, roundsMul = 1, onStart
     <div style={{ position: 'fixed', inset: 0, overflowY: 'auto', background: `linear-gradient(160deg, ${th.ground[1]}, #0b0e1c 70%)`, color: '#fff', padding: '24px 16px 40px', zIndex: 50 }} role="dialog" aria-label="Map briefing">
       <div style={{ maxWidth: 880, margin: '0 auto' }}>
         <div style={{ ...card, borderColor: th.accent }}>
-          <small style={{ opacity: 0.7 }}>Map briefing · {b.total} rounds · {b.lanes} {b.lanes > 1 ? 'entrances' : 'entrance'}</small>
+          <small style={{ opacity: 0.7 }}>Map briefing · {b.total} rounds · {b.lanes} {b.lanes > 1 ? 'entrances' : 'entrance'} · road {b.trackSecs[0] === b.trackSecs[1] ? b.trackSecs[0] + 's' : b.trackSecs[0] + '-' + b.trackSecs[1] + 's'} for a red balloon</small>
           <h1 style={{ margin: '4px 0', fontSize: 30 }}>{b.style.name}</h1>
           <p style={{ margin: 0, opacity: 0.9 }}>{b.style.tagline}</p>
         </div>
