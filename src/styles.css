@@ -3678,3 +3678,13 @@ html, body, * { scrollbar-width: none !important; -ms-overflow-style: none !impo
 .rl-table td{padding:5px 0;line-height:1.4;border-top:1px solid rgba(255,255,255,.08)}
 .rl-table tr:first-child td{border-top:0}
 @media (max-width:640px){.rl-table th,.rl-table td{display:block;width:auto}.rl-table td{border-top:0;padding-top:0}}
+
+/* Cash Vault Reserve */
+.hud-stat.wallet .banked { margin-left: 6px; font-size: 12px; font-weight: 800; color: #9be8ff; white-space: nowrap; }
+.reserve { margin: 8px 0 2px; padding: 8px 10px; border-radius: 10px; background: rgba(155, 232, 255, 0.08); border: 1px solid rgba(155, 232, 255, 0.3); display: flex; flex-direction: column; gap: 6px; }
+.reserve small { opacity: 0.85; line-height: 1.3; }
+.reserve-bar { height: 8px; border-radius: 6px; background: rgba(0, 0, 0, 0.35); overflow: hidden; }
+.reserve-bar i { display: block; height: 100%; background: linear-gradient(90deg, #5ad0ff, #ffd23a); }
+.btn-withdraw { background: linear-gradient(#ffd23a, #c8921a); color: #3a2a00; box-shadow: 0 3px 0 #6a4a0a; }
+.btn-withdraw:disabled { opacity: 0.45; }
+.hud-stat.wallet .debt { margin-left: 6px; font-size: 12px; font-weight: 800; color: #ff8a7a; white-space: nowrap; }

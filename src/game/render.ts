@@ -1132,6 +1132,16 @@ export class Renderer {
       x.restore();
     }
     this.drawMoments(g, x, t);
+    for (const f of g.fruit) {
+      const bob = Math.sin(t * 4 + f.uid) * 2, left = f.life / f.max, warn = f.life < 3 && Math.floor(t * 6) % 2 === 0;
+      x.save(); x.translate(f.x, f.y + bob);
+      x.globalAlpha = warn ? 0.45 : 1;
+      x.fillStyle = 'rgba(0,0,0,0.25)'; x.beginPath(); x.ellipse(0, 12, 12, 4, 0, 0, 6.283); x.fill();
+      x.fillStyle = '#c8741a'; x.fillRect(-11, -8, 22, 18); x.fillStyle = '#ffa63a'; x.fillRect(-11, -8, 22, 6); x.strokeStyle = '#6a3a0a'; x.lineWidth = 2; x.strokeRect(-11, -8, 22, 18);
+      x.fillStyle = '#fff'; x.font = '800 12px Nunito, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.strokeStyle = 'rgba(0,0,0,.6)'; x.lineWidth = 3; x.strokeText('$', 0, 2); x.fillText('$', 0, 2);
+      x.globalAlpha = 0.9; x.strokeStyle = left > 0.3 ? '#7bffb0' : '#ff8a5a'; x.lineWidth = 3; x.beginPath(); x.arc(0, 1, 17, -Math.PI / 2, -Math.PI / 2 + 6.283 * Math.max(0, left)); x.stroke();
+      x.restore();
+    }
     for (const r of g.raiders) {
       const d = r.def, hop = Math.abs(Math.sin(t * (d.id === 'sprinter' ? 14 : 7) + r.uid)) * (r.latched ? 2 : 5);
       x.save(); x.translate(r.x, r.y);

@@ -18,6 +18,9 @@ export function roundXpPool(round: number, total: number, diffId: string, mapTie
   return base * factor * (TIER_MUL[mapTier] ?? 1) * free;
 }
 
+/** Economy towers pop nothing: they still earn XP, but never take any from the towers that do the popping. */
+export const ECON_TOWERS = new Set(['mine', 'vault', 'orchard']);
+
 /** Cumulative-free requirement for each upgrade by its index in a path (0..3 = tiers 1-4, 4 = Legend). */
 const BASE_REQ = [0, 800, 4000, 16000, 60000];
 const costFactor = (cost: number) => (cost <= 350 ? 0.6 : cost <= 700 ? 1 : cost <= 1000 ? 1.6 : 2.5);

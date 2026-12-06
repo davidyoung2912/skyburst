@@ -6,7 +6,7 @@ export type AttackKind =
   | 'sweep' | 'harpoon' | 'skip' | 'missile' | 'crawler' | 'icefield' | 'wisp' | 'lockbeam' | 'roller' | 'web' | 'hawk' | 'searchlight' | 'gild' | 'hammer' | 'well' | 'net' | 'slick' | 'hex' | 'chime' | 'degauss'
   | 'tether' | 'cloud' | 'quake' | 'mist' | 'repel' | 'paint' | 'keg' | 'breaker';
 export type AbilityId =
-  | 'barrage' | 'meteor' | 'blizzard' | 'overcharge' | 'goldrush' | 'annihilate' | 'timestop'
+  | 'barrage' | 'meteor' | 'blizzard' | 'overcharge' | 'goldrush' | 'advance' | 'annihilate' | 'timestop'
   | 'stormcall' | 'minefield' | 'hurricane' | 'relocate';
 export type TargetMode = 'first' | 'last' | 'strong' | 'close';
 
@@ -140,6 +140,14 @@ export interface Stats {
   foresight: number; // Forecaster: how many upcoming rounds are shown
   refund: number;    // Salvage Yard: sell refund fraction
   scrapPay: number;  // Salvage Yard: flat cash on every sale
+  bank: number;      // Cash Vault Reserve: deposit stored each round (instead of paid out)
+  interest: number;  // Reserve: interest added to the stored balance each round
+  bankCap: number;   // Reserve: most the balance can hold
+  crop: number;      // Orchard: cash per round if every crate is collected
+  cropN: number;     // Orchard: crates grown per round
+  cropLife: number;  // Orchard: seconds a crate lasts
+  pick: number;      // Orchard: seconds before its pickers collect a crate for you (0 = never)
+  pickPay: number;   // Orchard: share of a crate's value paid when pickers collect it
 }
 
 export interface UpgradeDef {

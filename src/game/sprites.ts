@@ -1240,6 +1240,14 @@ export function drawTowerHead(x: C, def: TowerDef, size: number, t: number, reco
       addGlow(Math.cos(t) * r * 0.4, Math.sin(t * 1.3) * r * 0.3, r * 0.5 * (1 - sp), '#ffffff', 0.9);
       break;
     }
+    case 'orchard': {
+      blob(x, 0, 0, r * 0.95, '#6a8a30', '#2a3a10');
+      x.fillStyle = '#6a4a22'; x.fillRect(-r * 0.12, -r * 0.1, r * 0.24, r * 0.7);
+      blob(x, 0, -r * 0.3, r * 0.62, '#4aa83a', '#1a5a1a');
+      for (let i = 0; i < 5; i++) { const a = i * 1.3 + 0.4; blob(x, Math.cos(a) * r * 0.38, -r * 0.3 + Math.sin(a) * r * 0.3, r * 0.14, '#ffc060', '#e0701a'); }
+      addGlow(Math.cos(t) * r * 0.3, -r * 0.3, r * 0.35 * (0.6 + 0.4 * Math.sin(t * 2)), '#ffe0a0', 0.5);
+      break;
+    }
     case 'forge': {
       metal(-r * 0.8, -r * 0.4, r * 1.6, r * 0.8, '#4a4a52');
       poly(x, [-r * 0.8, -r * 0.4, r * 0.9, -r * 0.4, r * 1.1, -r * 0.1, -r * 0.8, -r * 0.1], '#6a6a76');

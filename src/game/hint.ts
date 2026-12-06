@@ -182,7 +182,7 @@ export function computeHint(g: Game, force = false): Hint {
       if (fastN && (after.slow < before.slow || after.stun > before.stun || after.auraSlow < before.auraSlow)) { value += base * 0.5; why.push(`slows the ${fastN} fast balloon${fastN === 1 ? '' : 's'}`); }
       if (swarm && (after.splash > before.splash || after.chain > before.chain)) { value += base * 0.35; why.push('splash/chain damage suits a crowd this size'); }
       if (after.burnDps > before.burnDps && (shieldN || ceramicN)) { value += base * 0.25; why.push('burning damage ignores armour'); }
-      if (after.income > before.income && rbe < 150) { value += base * 0.6; why.push('the screen is quiet — a good moment to invest in income'); }
+      if ((after.income > before.income || after.bank > before.bank || after.crop > before.crop) && rbe < 150) { value += base * 0.6; why.push('the screen is quiet — a good moment to invest in income'); }
       if (BUFFS(after) && !BUFFS(before)) { const near = g.towers.filter((o) => o !== t && Math.hypot(o.x - t.x, o.y - t.y) < after.range).length; if (near) { value += base * 0.2 * near; why.push(`boosts the ${near} tower${near === 1 ? '' : 's'} beside it`); } }
       if (after.haste > before.haste) { const k = g.towers.filter((o) => o !== t && hasAb(o) && Math.hypot(o.x - t.x, o.y - t.y) < after.range).length; if (k && restrict !== 'noAb') { value += base * 0.35 * k; why.push(`abilities on ${k} nearby tower${k === 1 ? '' : 's'} recharge faster`); } }
       if (after.heal > before.heal || after.healEvery < before.healEvery || after.leakCut > before.leakCut) { value += base * (0.15 + pressure * 1.1); why.unshift(pressure > 0.6 ? 'you are losing lives, so more healing and softer leaks matter now' : 'more lives back over time'); }
@@ -280,7 +280,7 @@ export function computeHint(g: Game, force = false): Hint {
       value = Math.max(0, best);
       if (value > 0) why.push('supports the towers clustered around it');
       if (s.grantCamo && camoOpen) why.unshift(`gives nearby towers camo sight for the ${camoOpen} hidden balloon${camoOpen === 1 ? '' : 's'}`);
-    } else if (s.income > 0) {
+    } else if (s.income > 0 || s.crop > 0) {
       for (const sp of useSpots) if (g.canPlace(def, sp[0], sp[1])) { pos = { x: sp[0], y: sp[1], e: 0 }; break; }
       const calm = rbe < 150 && g.towers.length >= 2 && restrict !== 'lean';   // never open with income: defence first
       value = calm ? 3 : 0.3;
@@ -365,7 +365,7 @@ export function computeHint(g: Game, force = false): Hint {
     // 2. tower / hero abilities that are ready
     for (const t of g.towers) for (const slot of [1, 2] as const) {
       const id = slot === 2 ? t.ab2 : t.s.ability; const cd = slot === 2 ? t.ab2Cd : t.abilityCd;
-      if (!id || id === 'relocate' || cd > 0 || !g.roundActive || preview || (g.restrict === 'noAb')) continue;
+      if (!id || id === 'relocate' || id === 'advance' || cd > 0 || !g.roundActive || preview || (g.restrict === 'noAb')) continue;
       const eco = id === 'goldrush';
       if (eco || danger || n >= 12 || (blimpN && id !== 'goldrush')) return mk({ kind: 'ability', title: `Use ${t.def.name}'s ${ABILITY_LABEL[id] ?? id}`, why: [eco ? 'free cash, and it recharges on its own' : danger ? 'balloons are close to the exit' : `${n} balloons on screen, so it pays off`], abilityUid: t.uid, slot, x: t.x, y: t.y });
     }
@@ -407,5 +407,5 @@ export function computeHint(g: Game, force = false): Hint {
   }
   return { kind: 'none', title: restrictNote ? 'Nothing to buy under this goal' : 'Nothing stands out', threats, why: [restrictNote || 'Your defences look well matched to what is on the map.'], cost: 0 };
 }
-const ABILITY_LABEL: Record<string, string> = { relocate: 'Relocate', barrage: 'Barrage', meteor: 'Meteor', blizzard: 'Blizzard', overcharge: 'Overcharge', goldrush: 'Gold Rush', annihilate: 'Annihilate', timestop: 'Time Stop', stormcall: 'Storm Call', minefield: 'Minefield', hurricane: 'Hurricane' };
+const ABILITY_LABEL: Record<string, string> = { relocate: 'Relocate', barrage: 'Barrage', meteor: 'Meteor', blizzard: 'Blizzard', overcharge: 'Overcharge', goldrush: 'Gold Rush', advance: 'Advance', annihilate: 'Annihilate', timestop: 'Time Stop', stormcall: 'Storm Call', minefield: 'Minefield', hurricane: 'Hurricane' };
 (window as any).__computeHint = computeHint;

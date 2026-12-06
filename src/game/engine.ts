@@ -11,7 +11,7 @@ import { applyScheduleMods, genSchedule, genWave, roundIntro, RoundPlan, withPac
 import { genStyledSchedule, styledIntro } from './styledWaves';
 import { DraftOffer, draftRounds, makeDraft } from './drafts';
 import { DIRECT_ATTACKS, lineBlocked, segSegDist } from './sight';
-import { roundXpPool, upgradeXpReq, xpFor } from './towerxp';
+import { roundXpPool, upgradeXpReq, xpFor, ECON_TOWERS } from './towerxp';
 import { styleTier } from './styles';
 import { Mods, PERKS } from './challenges';
 import { FIELD_BY_ID, fieldUpCost } from './field';
@@ -54,7 +54,12 @@ export interface Tower {
   pylCd: number; kegN: number; kegMax: number;
   level: number; ab2: string; ab2Cd: number; ab2Max: number; born?: number;
   rc?: number;
+  /** Reserve (Cash Vault): money stored in the tower, withdrawn on demand */
+  balance?: number;
+  /** Orchard: crates still to grow this round, and seconds until the next one */
+  fruitLeft?: number; fruitT?: number;
 }
+export interface Fruit { uid: number; tw: number; x: number; y: number; v: number; life: number; max: number; age: number; }
 export interface Cloud { x: number; y: number; r: number; life: number; max: number; tw: Tower; s: Stats; tick: number; seed: number; }
 export interface Proj {
   x: number; y: number; vx: number; vy: number; speed: number; dmg: number; pierce: number; life: number;
@@ -87,7 +92,7 @@ export interface Decal { x: number; y: number; r: number; life: number; max: num
 export interface Vortex { x: number; y: number; life: number; max: number; r: number; }
 
 export interface Snapshot {
-  cash: number; lives: number; round: number; total: number; roundActive: boolean; speed: number; paused: boolean;
+  cash: number; debt: number; banked: number; lives: number; round: number; total: number; roundActive: boolean; speed: number; paused: boolean;
   obj: { kind: 'defend' | 'escort' | 'clock'; t: number; hp: number; max: number; done: number; lost: number; maxLost: number; cart: number } | null;
   over: '' | 'win' | 'lose'; selected: number; selBalloon: number; pops: number; auto: boolean; intro: string | null; freeplay: boolean; notices: { id: number; text: string }[]; draft: DraftOffer | null;
 }
@@ -127,6 +132,10 @@ export class Game {
   freeplay = false;
   time = 0;
   roundTime = 0;
+  /** Treasury Advance: what is still owed, repaid out of later income */
+  debt = 0;
+  /** Orchard crates waiting to be collected */
+  fruit: Fruit[] = []; fruitId = 1; autoPick = false;
   speed = 1;
   paused = false;
   /** while the Build menu is open: 'none' keeps playing, 'half' runs at quarter speed, 'full' freezes the game */
@@ -326,7 +335,7 @@ export class Game {
   emit() { for (const l of this.listeners) l(); }
 
   snapshot(): Snapshot {
-    return { obj: this.obj ? { kind: this.obj.kind, t: Math.max(0, Math.ceil(this.obj.t)), hp: Math.ceil(this.obj.hp), max: this.obj.max, done: this.obj.done, lost: this.obj.lost, maxLost: this.obj.maxLost, cart: this.obj.cart ? Math.max(0, this.obj.cart.hp / this.obj.cart.maxHp) : -1 } : null, cash: Math.floor(this.cash), lives: this.lives, round: this.round, total: this.total, roundActive: this.roundActive, speed: this.speed, paused: this.paused, over: this.over, selected: this.selected, selBalloon: this.selBalloon, pops: this.pops, auto: this.auto, intro: this.introT > 0 ? this.intro : null, freeplay: this.freeplay, notices: this.notices.map((n) => ({ id: n.id, text: n.text })), draft: this.draftOffer };
+    return { obj: this.obj ? { kind: this.obj.kind, t: Math.max(0, Math.ceil(this.obj.t)), hp: Math.ceil(this.obj.hp), max: this.obj.max, done: this.obj.done, lost: this.obj.lost, maxLost: this.obj.maxLost, cart: this.obj.cart ? Math.max(0, this.obj.cart.hp / this.obj.cart.maxHp) : -1 } : null, cash: Math.floor(this.cash), debt: Math.ceil(this.debt), banked: Math.floor(this.bankedTotal()), lives: this.lives, round: this.round, total: this.total, roundActive: this.roundActive, speed: this.speed, paused: this.paused, over: this.over, selected: this.selected, selBalloon: this.selBalloon, pops: this.pops, auto: this.auto, intro: this.introT > 0 ? this.intro : null, freeplay: this.freeplay, notices: this.notices.map((n) => ({ id: n.id, text: n.text })), draft: this.draftOffer };
   }
 
   // ───────────── Economy / placement ─────────────
@@ -347,7 +356,7 @@ export class Game {
     if (!this.towerXp || this.round <= this.xpAwardedRound) return;
     this.xpAwardedRound = this.round;
     const spent: Record<string, number> = {}; let tot = 0;
-    for (const t of this.towers) { if (isHero(t.def.id)) continue; spent[t.def.id] = (spent[t.def.id] ?? 0) + t.spent; tot += t.spent; }
+    for (const t of this.towers) { if (isHero(t.def.id)) continue; spent[t.def.id] = (spent[t.def.id] ?? 0) + t.spent; if (!ECON_TOWERS.has(t.def.id)) tot += t.spent; }
     if (tot <= 0) return;
     const pool = roundXpPool(this.round, this.total, this.diff.id, styleTier(Math.floor(this.map.idx / 5)));
     const gain: Record<string, number> = {};
@@ -397,6 +406,56 @@ export class Game {
       if (this.cash >= this.upgradeCost(t, p)) return true;
     }
     return false;
+  }
+  /** Scales tower income like pop pay and the round bonus (Medium = 1), and tapers it over the last stretch of the run. */
+  econMul(): number { return (this.compress / 1.5) * (this.round / this.total > 0.83 ? 0.75 : 1); }
+  bankDeposit(t: Tower) { return Math.round(t.s.bank * this.econMul()); }
+  /** Value of one crate from this Orchard. */
+  fruitValue(t: Tower) { return Math.max(1, Math.round(t.s.crop * this.econMul() / Math.max(1, t.s.cropN))); }
+  private stepFruit(dt: number) {
+    if (this.roundActive) {
+      for (const t of this.towers) {
+        if (!(t.s.crop > 0) || !(t.fruitLeft && t.fruitLeft > 0)) continue;
+        t.fruitT = (t.fruitT ?? 0) - dt;
+        if (t.fruitT > 0) continue;
+        t.fruitLeft--; t.fruitT = 4;
+        const a = Math.random() * Math.PI * 2, d = t.s.size + 26 + Math.random() * 30;
+        const x = Math.max(24, Math.min(W - 24, t.x + Math.cos(a) * d)), y = Math.max(24, Math.min(H - 24, t.y + Math.sin(a) * d));
+        this.fruit.push({ uid: this.fruitId++, tw: t.uid, x, y, v: this.fruitValue(t), life: t.s.cropLife, max: t.s.cropLife, age: 0 });
+        this.ring(x, y, 4, 22, 0.4, '#ffc060', 3, true);
+      }
+    }
+    for (let i = this.fruit.length - 1; i >= 0; i--) {
+      const f = this.fruit[i], t = this.towers.find((q) => q.uid === f.tw);
+      if (!t) { this.fruit.splice(i, 1); continue; }
+      f.age += dt; f.life -= dt;
+      const pickAt = t.s.pick > 0 ? t.s.pick : this.autoPick ? 8 : 0, pay = t.s.pick > 0 ? t.s.pickPay : 0.7;
+      if (pickAt > 0 && f.age >= pickAt) { this.collectFruit(i, pay); continue; }
+      if (f.life <= 0) { this.text(f.x, f.y - 10, 'Spoiled', '#b0a090', 13); this.fruit.splice(i, 1); }
+    }
+  }
+  private collectFruit(i: number, pay = 1) {
+    const f = this.fruit[i]; this.fruit.splice(i, 1);
+    const amt = Math.max(1, Math.round(this.skim(f.v * pay))); this.cash += amt; this.st('fruit');
+    this.text(f.x, f.y - 14, '+$' + amt, '#ffe066', 17); this.ring(f.x, f.y, 5, 36, 0.4, '#ffc060', 3, true); audio.play('coin', 0.6);
+    for (let k = 0; k < 6; k++) this.part(f.x, f.y, (Math.random() - 0.5) * 160, -40 - Math.random() * 100, 0.6, 4, 3, '#ffb040', 6, 300, 0.5);
+  }
+  /** Income that goes through the Advance repayment: 40% is kept back until the debt is cleared. Returns what the player keeps. */
+  skim(amt: number): number {
+    if (this.debt <= 0 || amt <= 0) return amt;
+    const take = Math.min(this.debt, amt * 0.4); this.debt -= take;
+    if (this.debt < 0.5) { this.debt = 0; this.say('Advance repaid. Income is all yours again.', 3); }
+    return amt - take;
+  }
+  advanceAmount() { return Math.round((1200 + 80 * this.round) * (this.compress / 1.5)); }
+  bankedTotal() { let n = 0; for (const t of this.towers) n += t.balance ?? 0; return n; }
+  /** Move a Reserve's stored balance into cash. */
+  withdraw(uid: number) {
+    const t = this.towers.find((x) => x.uid === uid);
+    if (!t || !(t.balance && t.balance > 0)) return;
+    const amt = t.balance; t.balance = 0; this.cash += amt;
+    this.text(t.x, t.y - 30, '+$' + amt, '#ffe066', 20); this.ring(t.x, t.y, 6, 60, 0.5, '#ffd23a', 3, true);
+    audio.play('coin'); this.emit();
   }
   sellValue(t: Tower) { let f = this.sellMul; for (const q of this.towers) if (q.s.refund > f) f = q.s.refund; return Math.floor(t.spent * f); }
 
@@ -576,12 +635,12 @@ export class Game {
       if (s.rate > 0) s.rate *= Math.max(0.55, 1 - 0.045 * (L - 1));
       s.range += 5 * (L - 1); if (s.pierce > 1) s.pierce += Math.floor(L / 3);
       s.ability = L >= 3 ? H.a : ''; t.ab2 = L >= 6 ? H.b : '';
-      const cds: Record<string, number> = { barrage: 40, meteor: 50, blizzard: 50, overcharge: 45, goldrush: 60, annihilate: 60, timestop: 55, stormcall: 45, minefield: 40, hurricane: 50, relocate: 75 };
+      const cds: Record<string, number> = { barrage: 40, meteor: 50, blizzard: 50, overcharge: 45, goldrush: 60, advance: 60, annihilate: 60, timestop: 55, stormcall: 45, minefield: 40, hurricane: 50, relocate: 75 };
       if (s.ability && !t.abilityMax) { t.abilityMax = cds[s.ability] * 0.75; t.abilityCd = t.abilityMax * 0.3; }
       if (t.ab2 && !t.ab2Max) { t.ab2Max = cds[t.ab2] * 0.85; t.ab2Cd = t.ab2Max * 0.3; }
     }
     if (t.s.ability && !t.abilityMax) {
-      const cds: Record<AbilityId, number> = { barrage: 40, meteor: 50, blizzard: 50, overcharge: 45, goldrush: 60, annihilate: 60, timestop: 55, stormcall: 45, minefield: 40, hurricane: 50, relocate: 75 };
+      const cds: Record<AbilityId, number> = { barrage: 40, meteor: 50, blizzard: 50, overcharge: 45, goldrush: 60, advance: 60, annihilate: 60, timestop: 55, stormcall: 45, minefield: 40, hurricane: 50, relocate: 75 };
       t.abilityMax = cds[t.s.ability as AbilityId];
       t.abilityCd = t.s.ability === 'relocate' ? 0 : t.abilityMax * 0.3;
     }
@@ -646,6 +705,7 @@ export class Game {
     this.st('sells'); this.runStat.sells++; if (this.time - (t.born ?? -99) < 10) { this.fx.regret++; this.cnt('regretSell'); }
     const sellVal = this.sellValue(t);
     this.cash += sellVal;
+    if (t.balance) { this.cash += t.balance; this.text(t.x, t.y - 58, '+$' + t.balance + ' withdrawn', '#9be8ff', 14); t.balance = 0; }
     { let sp = 0; for (const q of this.towers) if (q.s.scrapPay > sp) sp = q.s.scrapPay; if (sp > 0) { this.cash += sp; this.text(t.x, t.y - 44, '+$' + sp + ' scrap', '#ffcf70', 14); } }
     if (t.rail < 0 && this.map.gadgets.fragile.some((f) => Math.hypot(f.x - t.x, f.y - t.y) < f.r)) {
       this.rubble.push({ x: t.x, y: t.y, r: 30 });
@@ -785,6 +845,7 @@ export class Game {
     this.objectiveRound();
     this.applyRegion();
     this.roundTime = 0;
+    for (const t of this.towers) if (t.s.crop > 0) { t.fruitLeft = t.s.cropN; t.fruitT = 1.5; }
     if (!early) { this.gMaxProg = 0; this.gPlaced = 0; this.gSellBase = this.sells; this.gSnap = {}; for (const t of this.towers) this.gSnap[t.uid] = t.pops; this.gUpSpend = 0; this.gAbBase = this.abilityUses; this.goalResult = null; if (this.round > 1 && this.round % 5 === 0 && this.optCharges < 5) this.optCharges++; }
     this.roundActive = true;
     this.intro = this.round <= this.total ? (this.mods.styled ? styledIntro(this.map.idx, this.total, this.round) : withPace(this.pace, () => roundIntro(this.round, this.total))) : null;
@@ -845,7 +906,7 @@ export class Game {
     if (shrinking) {
       for (const t of [...this.towers]) {
         if (t.rail >= 0 || this.inRegion(t.x, t.y, 4)) continue;
-        this.cash += t.spent;
+        this.cash += t.spent + (t.balance ?? 0);
         this.text(t.x, t.y - 24, 'Refunded $' + t.spent, '#ffe066', 15);
         this.explosion(t.x, t.y, 40, 'fire', false);
         this.towers.splice(this.towers.indexOf(t), 1);
@@ -880,7 +941,7 @@ export class Game {
     this.clearMoments();
     let perfect = 0;
     if (this.momentsOn && this.perfectMode !== 'off' && !this.momOff.has('perfect') && !this.over && this.roundLeaked === 0 && this.roundCombo >= 20) { this.perfects++; this.perfectBonus = this.perfectMode === 'light' ? Math.min(15, this.perfectBonus + 3) : Math.min(60, this.perfectBonus + 5); perfect = 1; this.st('perfect'); }
-    this.cash += bonus + this.perfectBonus + (this.mods.stipend ?? 0);
+    this.cash += this.skim(bonus) + this.perfectBonus + (this.mods.stipend ?? 0);
     if (perfect) { this.say(`PERFECT ROUND! Medal ${this.perfects}: +$${this.perfectBonus} extra every round from now on.`, 4); audio.play('fanfare', 0.7); }
     this.fieldRoundEnd();
     this.objectiveRoundEnd();
@@ -903,10 +964,20 @@ export class Game {
     }
     for (const t of this.towers) {
       if (t.s.income > 0) {
-        this.cash += t.s.income;
-        this.text(t.x, t.y - 30, '+$' + t.s.income, '#ffe066', 18);
+        const inc = Math.round(this.skim(t.s.income * this.econMul()));
+        this.cash += inc;
+        this.text(t.x, t.y - 30, '+$' + inc, '#ffe066', 18);
         for (let i = 0; i < 12; i++) this.part(t.x, t.y - 10, (Math.random() - 0.5) * 120, -80 - Math.random() * 120, 1, 6, 6, '#ffd23a', 6, 300, 0.5);
         audio.play('coin');
+      }
+    }
+    for (const t of this.towers) {
+      if (t.s.bank > 0) {
+        // Reserve: deposit, then interest, up to the cap. Money above the cap is not stored.
+        const before = t.balance ?? 0;
+        t.balance = Math.min(t.s.bankCap, Math.round((before + this.bankDeposit(t)) * (1 + t.s.interest)));
+        const gain = t.balance - before;
+        this.text(t.x, t.y - 30, gain > 0 ? '+$' + gain + ' banked' : 'Reserve full', gain > 0 ? '#9be8ff' : '#aab4c0', 16);
       }
     }
     for (const t of this.towers) {
@@ -1166,7 +1237,7 @@ export class Game {
       }
       this.text(b.x, b.y - d.size - 12, 'PARASITES!', '#9aff6a', 12);
     }
-    { const pay = d.cash * mul * this.popTaper() * this.compress * (this.restrict === 'lean' ? 0.5 : 1) * (this.mods.popMul ?? 1) * this.perk.pop * (this.evSet.has('lucky') ? 1.5 : 1); this.cash += pay; this.roundPopCash += pay; }
+    { const pay = d.cash * mul * this.popTaper() * this.compress * (this.restrict === 'lean' ? 0.5 : 1) * (this.mods.popMul ?? 1) * this.perk.pop * (this.evSet.has('lucky') ? 1.5 : 1); this.cash += this.skim(pay); this.roundPopCash += pay; }
     this.pops++;
     { const fx = this.fx; fx.silence = 0; fx.burstN++; fx.binAcc++; const path = this.map.paths[b.lane]; if (path) { const rem = path.len - b.dist; if (rem > 0 && rem < fx.closest) fx.closest = rem; } if (d.hp > fx.bigPop) fx.bigPop = d.hp; this.cnt('popRbe', d.rbe ?? 1); }
     this.st('pop:' + d.id); if (b.gold) this.st('popGold'); if (b.camo) this.st('popCamo'); if (this.isCeramic(b)) this.st('popCeramic');
@@ -1552,6 +1623,7 @@ export class Game {
     const abId = t ? (slot === 2 ? t.ab2 : t.s.ability) : '';
     if (!t || !abId || (slot === 2 ? t.ab2Cd : t.abilityCd) > 0 || (this.restrict === 'noAb' && this.roundActive)) return;
     if (abId === 'relocate') { this.startReloc(uid); return; }
+    if (abId === 'advance' && this.debt > 0) { this.say(`Repay your Advance first ($${Math.ceil(this.debt)} left).`, 2.5); return; }
     if (slot === 2) t.ab2Cd = t.ab2Max; else t.abilityCd = t.abilityMax;
     this.abilityUses++;
     audio.play('ability');
@@ -1562,6 +1634,14 @@ export class Game {
       case 'overcharge':
         for (const o of this.towers) if (Math.hypot(o.x - t.x, o.y - t.y) < t.s.range + 40) { o.overT = 8; this.ring(o.x, o.y, 5, 40, 0.5, '#ffe66b', 3, true); }
         break;
+      case 'advance': {
+        const amt = this.advanceAmount(); this.cash += amt; this.debt = Math.round(amt * 1.1);
+        this.text(t.x, t.y - 40, 'ADVANCE +$' + amt, '#9be8ff', 22);
+        this.say(`Advance: +$${amt}. You owe $${this.debt}; 40% of pop pay, round bonus, tower income and orchard crates goes to repay it.`, 5);
+        for (let i = 0; i < 30; i++) this.part(t.x, t.y, (Math.random() - 0.5) * 260, -100 - Math.random() * 260, 1.2, 6, 6, '#9be8ff', 6, 400, 0.3);
+        audio.play('coin');
+        break;
+      }
       case 'goldrush': {
         const amt = 400 + this.round * 25;
         this.cash += amt; this.text(t.x, t.y - 40, '+$' + amt, '#ffe066', 22);
@@ -1653,6 +1733,7 @@ export class Game {
 
   step(dt: number) {
     this.time += dt;
+    this.stepFruit(dt);
     if (this.roundActive) {
       const fx = this.fx, nb = this.balloons.length;
       if (nb > fx.peakAlive) fx.peakAlive = nb;
@@ -2461,6 +2542,7 @@ export class Game {
   }
   tapAt(x: number, y: number): boolean {
     if (this.reloc) return this.relocTap(x, y);
+    for (let i = this.fruit.length - 1; i >= 0; i--) { const f = this.fruit[i]; if (Math.hypot(f.x - x, f.y - y) <= 34 * this.tapMul) { this.collectFruit(i); this.emit(); return true; } }
     if (this.momentTap(x, y)) return true;
     const g = this.map.gadgets;
     for (let i = this.crates.length - 1; i >= 0; i--) {

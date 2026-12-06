@@ -144,6 +144,8 @@ export function towerIntel(def: TowerDef, tiers: number[] = [0, 0, 0]): Intel {
     else st.push('Sees camo balloons');
   } else if (!note) wk.push('Deals no damage itself');
   if (s.income > 0) st.push('Earns cash every round');
+  if (s.bank > 0) st.push('Stores money and earns interest');
+  if (s.crop > 0) st.push('Grows crates of cash you tap to collect');
   if (s.buffRate > 0 || s.buffDmg > 0 || s.buffPierce > 0 || s.buffRange > 0) st.push('Boosts nearby towers');
   if (s.grantCamo) st.push('Gives nearby towers camo sight');
   if (s.grantLead) st.push('Lets nearby towers pop Lead');

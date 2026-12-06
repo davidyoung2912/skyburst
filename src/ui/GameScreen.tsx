@@ -75,7 +75,7 @@ function CashNum({ v }: { v: number }) {
   useEffect(() => { if (v !== prev.current) { setUp(v > prev.current); setK((n) => n + 1); prev.current = v; } }, [v]);
   return <b key={k} className={k ? (up ? 'bump up' : 'bump dn') : ''}>{v.toLocaleString()}</b>;
 }
-const ABILITY_NAMES: Record<string, string> = { barrage: 'Barrage', meteor: 'Meteor', blizzard: 'Blizzard', overcharge: 'Overcharge', goldrush: 'Gold Rush', annihilate: 'Annihilate', timestop: 'Time Stop', stormcall: 'Storm Call', minefield: 'Minefield', hurricane: 'Hurricane', relocate: 'Relocate' };
+const ABILITY_NAMES: Record<string, string> = { barrage: 'Barrage', meteor: 'Meteor', blizzard: 'Blizzard', overcharge: 'Overcharge', goldrush: 'Gold Rush', advance: 'Advance', annihilate: 'Annihilate', timestop: 'Time Stop', stormcall: 'Storm Call', minefield: 'Minefield', hurricane: 'Hurricane', relocate: 'Relocate' };
 
 /** the build drawer reopens on the unit type tab you last used */
 type BuildCat = Category | 'strikes' | 'summon' | 'eng' | 'hero';
@@ -124,7 +124,7 @@ export function GameScreen({ mapIdx, diff, data, update, onQuit, onRestart, onNe
   }, [game]); // eslint-disable-line
   game.goalsOn = !chal && !daily && !data.goalsOff && !practice;
   game.raidersOn = !chal && !daily && !practice && !data.raidersOff;
-  { const mf = data.momFreq ?? 'normal'; game.momentsOn = !chal && !daily && !practice && mf !== 'off'; game.momGap = mf === 'rare' ? 1.9 : mf === 'busy' ? 0.65 : mf === 'chaos' ? 0.4 : 1; game.momOff = new Set(data.momOff ?? []); game.rewardMul = data.rewardSize === 'small' ? 0.6 : data.rewardSize === 'big' ? 1.5 : 1; { const cp = data.comboPay ?? 'auto'; game.comboMode = cp !== 'auto' ? cp : game.diff.id === 'easy' ? 'light' : game.diff.id === 'medium' ? 'rare' : 'off'; const pm = data.perfectMedals ?? 'auto'; game.perfectMode = pm === 'on' ? 'classic' : pm === 'off' ? 'off' : game.diff.id === 'easy' ? 'light' : 'off'; } game.tapMul = data.tapForgive === 'small' ? 0.9 : data.tapForgive === 'large' ? 1.6 : 1.2; game.warnMul = data.warnTime === 'short' ? 0.7 : data.warnTime === 'long' ? 1.6 : 1; game.slowOnMoment = !!data.slowMo; game.floatMode = data.floatText ?? 'all'; game.autoNext = data.autoNext ?? 0; game.earlyMode = data.earlyMode ?? 'normal'; game.raidMul = data.raidFreq === 'rare' ? 1.8 : data.raidFreq === 'often' ? 0.6 : 1; }
+  { const mf = data.momFreq ?? 'normal'; game.momentsOn = !chal && !daily && !practice && mf !== 'off'; game.momGap = mf === 'rare' ? 1.9 : mf === 'busy' ? 0.65 : mf === 'chaos' ? 0.4 : 1; game.momOff = new Set(data.momOff ?? []); game.rewardMul = data.rewardSize === 'small' ? 0.6 : data.rewardSize === 'big' ? 1.5 : 1; { const cp = data.comboPay ?? 'auto'; game.comboMode = cp !== 'auto' ? cp : game.diff.id === 'easy' ? 'light' : game.diff.id === 'medium' ? 'rare' : 'off'; const pm = data.perfectMedals ?? 'auto'; game.perfectMode = pm === 'on' ? 'classic' : pm === 'off' ? 'off' : game.diff.id === 'easy' ? 'light' : 'off'; } game.autoPick = data.autoPick === 'on'; game.tapMul = data.tapForgive === 'small' ? 0.9 : data.tapForgive === 'large' ? 1.6 : 1.2; game.warnMul = data.warnTime === 'short' ? 0.7 : data.warnTime === 'long' ? 1.6 : 1; game.slowOnMoment = !!data.slowMo; game.floatMode = data.floatText ?? 'all'; game.autoNext = data.autoNext ?? 0; game.earlyMode = data.earlyMode ?? 'normal'; game.raidMul = data.raidFreq === 'rare' ? 1.8 : data.raidFreq === 'often' ? 0.6 : 1; }
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sellAsk, setSellAsk] = useState(-1);
   const trySell = (uid: number) => { if (data.confirmSell !== false && sellAsk !== uid) { setSellAsk(uid); window.setTimeout(() => setSellAsk((v) => (v === uid ? -1 : v)), 2500); return; } setSellAsk(-1); game.sell(uid); };
@@ -871,7 +871,7 @@ export function GameScreen({ mapIdx, diff, data, update, onQuit, onRestart, onNe
         {/* HUD */}
         <div className="hud">
           <div className="hud-stat"><Heart size={20} /><CashNum v={snap.lives} /></div>
-          <div className="hud-stat wallet"><Coin size={20} /><CashNum v={snap.cash} /><WalletFx cash={snap.cash} /></div>
+          <div className="hud-stat wallet"><Coin size={20} /><CashNum v={snap.cash} /><WalletFx cash={snap.cash} />{snap.debt > 0 && <small className="debt" title="Owed on your Advance. 40% of pop pay, round bonus, tower income and orchard crates repays it.">owe ${snap.debt.toLocaleString()}</small>}{snap.banked > 0 && <small className="banked" title="Stored in your Reserves. Select a Reserve and tap Withdraw to spend it.">+${snap.banked.toLocaleString()} banked</small>}</div>
           <div className="hud-stat round">{snap.roundActive ? <>Balloon <b>{rc.x}</b><span> /{rc.y}</span></> : <>Round <b className={snap.round >= 1 ? 'rd-done' : undefined}>{Math.max(1, snap.round)}</b><span>/{snap.total}</span></>}
             {(() => {
               const live = snap.roundActive, hold = !live && (!!snap.over || !!bad || cheer > 0) && split.rel > 0;
@@ -1553,7 +1553,7 @@ function UpgradePanel({ game, t, cash, onClose, pin, top, sellAsk, trySell }: { 
   return (
     <div className="upg">
       <UnitInfo art={towerIcon(t.def, 96)} towerDef={t.def} live={{ tiers: t.tiers, count: t.e.count, uid: t.uid }} name={t.def.name} onClose={onClose} pin={pin} top={top} desc={t.def.desc} intel={towerIntel(t.def, t.tiers)}
-        subColor={catColor} sub={<>{CATEGORIES.find((c) => c.id === t.def.cat)!.name}{attacks ? ` · ${Math.floor(t.pops).toLocaleString()} dmg` : ''}{t.s.income ? ` · +$${t.s.income}/round` : ''}</>} />
+        subColor={catColor} sub={<>{CATEGORIES.find((c) => c.id === t.def.cat)!.name}{attacks ? ` · ${Math.floor(t.pops).toLocaleString()} dmg` : ''}{t.s.income ? ` · +$${Math.round(t.s.income * game.econMul())}/round` : ''}{t.s.crop ? ` · $${Math.round(t.s.crop * game.econMul())} crop/round` : ''}{t.s.bank ? ` · ${Math.round(t.s.interest * 100)}% interest` : ''}</>} />
       {isHero(t.def.id) ? <HeroBlock t={t} /> : <div className="paths">
         {t.def.paths.map((p, pi) => {
           const tier = t.tiers[pi];
@@ -1587,6 +1587,16 @@ function UpgradePanel({ game, t, cash, onClose, pin, top, sellAsk, trySell }: { 
           {modes.map((m) => <button key={m} className={t.target === m ? 'on' : ''} onClick={() => game.setTarget(t.uid, m)}>{m}</button>)}
         </div>
       )}
+      {t.s.bank > 0 && (() => {
+        const bal = t.balance ?? 0, next = Math.min(t.s.bankCap, Math.round((bal + game.bankDeposit(t)) * (1 + t.s.interest))) - bal;
+        return (
+          <div className="reserve">
+            <div className="reserve-bar"><i style={{ width: Math.min(100, bal / t.s.bankCap * 100) + '%' }} /></div>
+            <small>Stored ${bal.toLocaleString()} of ${t.s.bankCap.toLocaleString()} · {next > 0 ? `+$${next} next round` : 'full: no more interest until you withdraw'}. Money left in the Reserve keeps earning; withdrawing every round earns almost nothing.</small>
+            <button className="btn btn-withdraw" disabled={bal <= 0} onClick={() => game.withdraw(t.uid)}><Coin size={13} /> Withdraw ${bal.toLocaleString()}</button>
+          </div>
+        );
+      })()}
       <div className="upg-foot">
         {t.s.ability && (
           <button className={'btn btn-ability' + (t.abilityCd <= 0 ? ' ready' : '')} disabled={t.abilityCd > 0} onClick={() => game.activate(t.uid)}>

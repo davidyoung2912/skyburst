@@ -6,7 +6,7 @@ export const DEFAULT_STATS: Stats = {
   slow: 1, slowDur: 0, stun: 0, chain: 0, homing: false, knock: 0, split: 0, bounce: 0, crit: 0,
   critMul: 1, life: 1.2, orbit: 0, drones: 0, strip: false, pullBlimp: false, extraRadial: 0,
   income: 0, buffRate: 0, buffDmg: 0, buffPierce: 0, buffRange: 0, buffBlimp: 0, grantCamo: false,
-  grantLead: false, discount: 0, auraSlow: 1, auraBlimp: false, spin: 2.5, ability: '', size: 22, ward: 0, vault: 0, degauss: 0, curse: 0, echoHit: 0, bait: 0, oil: 0, prism: 0, pylon: 0, pylonZap: 0, mark: 0, pct: 0, charges: 0, lens: 0, tether: 0, salvage: 0, relocN: 1, relocCd: 1, relocBoost: 0, haste: 0, hasteIn: 0, relayBoost: 0, heal: 0, healEvery: 5, leakCut: 0, taunt: 0, foresight: 0, refund: 0, scrapPay: 0,
+  grantLead: false, discount: 0, auraSlow: 1, auraBlimp: false, spin: 2.5, ability: '', size: 22, ward: 0, vault: 0, degauss: 0, curse: 0, echoHit: 0, bait: 0, oil: 0, prism: 0, pylon: 0, pylonZap: 0, mark: 0, pct: 0, charges: 0, lens: 0, tether: 0, salvage: 0, relocN: 1, relocCd: 1, relocBoost: 0, haste: 0, hasteIn: 0, relayBoost: 0, heal: 0, healEvery: 5, leakCut: 0, taunt: 0, foresight: 0, refund: 0, scrapPay: 0, bank: 0, interest: 0, bankCap: 0, crop: 0, cropN: 0, cropLife: 0, pick: 0, pickPay: 0,
 };
 
 type N = Partial<Record<keyof Stats, number>>;
@@ -427,6 +427,20 @@ const T: TowerDef[] = [
         u('Assay Office', '+$120 / round.', { income: 120 }),
         u('Midas Engine', '+$300, +1 damage to nearby.', { income: 300, buffDmg: 1 })),
     ] },
+  { id: 'orchard', name: 'Sunfruit Orchard', cat: 'support', cost: 900, desc: 'Grows sunfruit crates during each round. Tap a crate to collect its cash before it spoils. Out-earns a Gold Mine if you tend it.', proj: 'none',
+    look: { head: 'orchard', body: '#5a7a2a', accent: '#ff9a2a', glow: '#ffc060' },
+    base: { attack: 'none', range: 90, crop: 100, cropN: 4, cropLife: 12, size: 22 },
+    paths: [
+      p('Harvest', u('Better Grafts', 'Crates are worth more: $130 a round if you collect them all.', undefined, undefined, { crop: 130 }), u('Orchard Rows', '$170 a round.', undefined, undefined, { crop: 170 }),
+        u('Crate Harvest', 'Big crates: $330 a round.', undefined, undefined, { crop: 330 }),
+        u('Sunfruit Grove', 'A full grove: $1,150 a round.', undefined, undefined, { crop: 1150 })),
+      p('Handling', u('Long-Life Fruit', 'Crates last 18 seconds.', undefined, undefined, { cropLife: 18 }), u('Pickers', 'Pickers collect any crate you leave for 6 seconds, at 85% value.', undefined, undefined, { pick: 6, pickPay: 0.85 }),
+        u('Conveyor', 'Crates are collected almost at once, at 90% value.', undefined, undefined, { pick: 0.5, pickPay: 0.9 }),
+        u('Greenhouse', 'Conveyor pays 100%, and crops are 40% richer.', undefined, { crop: 1.4 }, { pickPay: 1 })),
+      p('Preserves', u('Jam Jars', 'Also pays $20 each round with no tending.', undefined, undefined, { income: 20 }), u('Roadside Stall', 'Pays $35 each round.', undefined, undefined, { income: 35 }),
+        u('Cannery', 'Pays $60 each round.', undefined, undefined, { income: 60 }),
+        u('Export Contract', 'Pays $110 each round.', undefined, undefined, { income: 110 })),
+    ] },
   { id: 'forge', name: 'Armory Forge', cat: 'support', cost: 800, desc: 'Hurls a molten boomerang hammer; nearby towers gain +1 pierce.', proj: 'none',
     look: { head: 'forge', body: '#5a2a1a', accent: '#ff7a2a', glow: '#ff9a4a' },
     base: { attack: 'hammer', range: 140, rate: 2.2, dmg: 2, pierce: 10, projSpeed: 380, dmgType: 'normal', buffPierce: 1 },
@@ -579,12 +593,14 @@ const T: TowerDef[] = [
       p('Insulation', u('Rubber Grips', 'Nearby towers +1 range tier (10%).', { buffRange: 0.1 }), u('Conductive Core', '20% range.', { buffRange: 0.1 }),
         u('Lead Wiring', 'Nearby towers pop Lead.', undefined, undefined, { grantLead: true }), u('Grid Master', '+20% range, camo vision.', { buffRange: 0.1 }, undefined, { grantCamo: true })),
     ] },
-  { id: 'vault', name: 'Cash Vault', cat: 'support', cost: 700, desc: 'Balloons cannot steal cash in range, and popped thieves pay a bonus. Earns steady interest.', proj: 'none',
+  { id: 'vault', name: 'Cash Vault', cat: 'support', cost: 700, desc: 'Balloons cannot steal cash in range, and popped thieves pay a bonus. Its Interest path becomes a Reserve: it stores money, earns interest up to a cap, and you withdraw when you choose.', proj: 'none',
     look: { head: 'vault', body: '#6a6a5a', accent: '#ffd23a', glow: '#ffd23a' },
     base: { attack: 'none', range: 160, vault: 1, income: 40, size: 22 },
     paths: [
-      p('Interest', u('Savings', 'Pays $80 each round.', undefined, undefined, { income: 80 }), u('Bonds', 'Pays $140 each round.', undefined, undefined, { income: 140 }),
-        u('Hedge Fund', 'Pays $240 each round.', undefined, undefined, { income: 240 }), u('Treasury', 'Pays $420 each round.', undefined, undefined, { income: 420 })),
+      p('Interest', u('Savings', 'Reserve: stores $70 a round at 5% interest (holds up to $500). Tap Withdraw to spend it.', undefined, undefined, { income: 0, bank: 70, interest: 0.05, bankCap: 500 }),
+        u('Bonds', 'Stores $110 a round at 7% (holds $1,200).', undefined, undefined, { bank: 110, interest: 0.07, bankCap: 1200 }),
+        u('Hedge Fund', 'Stores $170 a round at 9% (holds $3,000).', undefined, undefined, { bank: 170, interest: 0.09, bankCap: 3000 }),
+        u('Treasury', 'Stores $260 a round at 12% (holds $7,000). Ability: Advance, a big loan repaid from later income.', undefined, undefined, { bank: 260, interest: 0.12, bankCap: 7000, ability: 'advance' })),
       p('Security', u('Wide Coverage', '+30 range.', { range: 30 }), u('Bounty', 'Thief bonus doubled.', undefined, undefined, { vault: 2 }),
         u('Armed Guards', 'Thief bonus tripled, +30 range.', { range: 30 }, undefined, { vault: 3 }), u('Fort Knox', 'Thief bonus x5, +40 range.', { range: 40 }, undefined, { vault: 5 })),
       p('Discounts', u('Bulk Orders', 'Nearby upgrades 8% cheaper.', undefined, undefined, { discount: 0.08 }), u('Trade Deals', '12% cheaper.', undefined, undefined, { discount: 0.12 }),
@@ -798,6 +814,8 @@ function applyLegend(s: Stats, path: number) {
   if (s.drones > 0) s.drones += 2;
   if (s.count > 1) s.count += 1;
   if (s.income > 0) s.income = Math.round(s.income * 1.6);
+  if (s.crop > 0) s.crop = Math.round(s.crop * 1.6);
+  if (s.bank > 0) { s.bank = Math.round(s.bank * 1.6); s.bankCap = Math.round(s.bankCap * 1.6); }
   if (s.buffDmg > 0) s.buffDmg *= 1.5;
   if (s.buffRate > 0) s.buffRate *= 1.4;
   if (s.buffRange > 0) s.buffRange *= 1.4;
