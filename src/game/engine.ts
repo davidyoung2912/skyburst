@@ -99,6 +99,7 @@ export interface Vortex { x: number; y: number; life: number; max: number; r: nu
 export interface Snapshot {
   cash: number; debt: number; banked: number; lives: number; round: number; total: number; roundActive: boolean; speed: number; paused: boolean;
   obj: { kind: 'defend' | 'escort' | 'clock'; t: number; hp: number; max: number; done: number; lost: number; maxLost: number; cart: number } | null;
+  caps: { spent: number; spendCap: number; tiers: number; tierCap: number } | null;
   over: '' | 'win' | 'lose'; selected: number; selBalloon: number; pops: number; auto: boolean; intro: string | null; freeplay: boolean; notices: { id: number; text: string }[]; draft: DraftOffer | null;
 }
 
@@ -294,6 +295,8 @@ export class Game {
   takeTally() { const t = this.tally; this.tally = {}; return t; }
   placedCount = 0;
   spentTotal = 0;
+  /** Upgrade tiers bought this run (selling does not give any back: Least Tiers counts what you bought). */
+  tiersBought = 0;
   perk = { range: 1, rate: 1, dmg: 0, income: 1, pop: 1 };
   perkChoices: string[] | null = null;
   perksTaken: string[] = [];
@@ -340,7 +343,7 @@ export class Game {
   emit() { for (const l of this.listeners) l(); }
 
   snapshot(): Snapshot {
-    return { obj: this.obj ? { kind: this.obj.kind, t: Math.max(0, Math.ceil(this.obj.t)), hp: Math.ceil(this.obj.hp), max: this.obj.max, done: this.obj.done, lost: this.obj.lost, maxLost: this.obj.maxLost, cart: this.obj.cart ? Math.max(0, this.obj.cart.hp / this.obj.cart.maxHp) : -1 } : null, cash: Math.floor(this.cash), debt: Math.ceil(this.debt), banked: Math.floor(this.bankedTotal()), lives: this.lives, round: this.round, total: this.total, roundActive: this.roundActive, speed: this.speed, paused: this.paused, over: this.over, selected: this.selected, selBalloon: this.selBalloon, pops: this.pops, auto: this.auto, intro: this.introT > 0 ? this.intro : null, freeplay: this.freeplay, notices: this.notices.map((n) => ({ id: n.id, text: n.text })), draft: this.draftOffer };
+    return { caps: this.mods.spendCap || this.mods.tierCap ? { spent: this.spentTotal, spendCap: this.mods.spendCap ?? 0, tiers: this.tiersBought, tierCap: this.mods.tierCap ?? 0 } : null, obj: this.obj ? { kind: this.obj.kind, t: Math.max(0, Math.ceil(this.obj.t)), hp: Math.ceil(this.obj.hp), max: this.obj.max, done: this.obj.done, lost: this.obj.lost, maxLost: this.obj.maxLost, cart: this.obj.cart ? Math.max(0, this.obj.cart.hp / this.obj.cart.maxHp) : -1 } : null, cash: Math.floor(this.cash), debt: Math.ceil(this.debt), banked: Math.floor(this.bankedTotal()), lives: this.lives, round: this.round, total: this.total, roundActive: this.roundActive, speed: this.speed, paused: this.paused, over: this.over, selected: this.selected, selBalloon: this.selBalloon, pops: this.pops, auto: this.auto, intro: this.introT > 0 ? this.intro : null, freeplay: this.freeplay, notices: this.notices.map((n) => ({ id: n.id, text: n.text })), draft: this.draftOffer };
   }
 
   // ───────────── Economy / placement ─────────────
@@ -380,15 +383,24 @@ export class Game {
   canBuy(t: Tower, path: number): boolean {
     const c = canUpgrade(t.tiers, path); if (!c.ok) return false;
     if (this.xpLock(t, path)) return false;
+    if (this.capReason(t, path)) return false;
     if (this.restrict === 'noUp' && this.roundActive) return false;
     return !(t.tiers[path] === MAX_TIER && this.legendIds.includes(t.def.id));
   }
   buyReason(t: Tower, path: number): string | undefined {
     const c = canUpgrade(t.tiers, path); if (!c.ok) return c.reason;
+    const cr = this.capReason(t, path); if (cr) return cr;
     const xl = this.xpLock(t, path); if (xl) return `Needs ${xl.need.toLocaleString()} ${t.def.name} XP (you have ${Math.floor(xl.have).toLocaleString()})`;
     if (this.restrict === 'noUp' && this.roundActive) return 'Round goal: upgrades are locked until the round ends';
     if (t.tiers[path] === MAX_TIER && this.legendIds.includes(t.def.id)) return 'You already own a ' + t.def.name + ' Legend';
     return undefined;
+  }
+  /** Least Cash / Least Tiers: why this upgrade is over the run's limit, if it is. */
+  capReason(t: Tower, path: number): string | null {
+    const m = this.mods;
+    if (m.tierCap && this.tiersBought >= m.tierCap) return `Upgrade tier limit reached (${m.tierCap})`;
+    if (m.spendCap && this.spentTotal + this.upgradeCost(t, path) > m.spendCap) return `Over the spending limit ($${m.spendCap.toLocaleString()})`;
+    return null;
   }
   legendReveal(t: Tower) {
     if (!this.legendIds.includes(t.def.id)) this.legendIds.push(t.def.id);
@@ -415,7 +427,7 @@ export class Game {
     return false;
   }
   /** Scales tower income like pop pay and the round bonus (Medium = 1), and tapers it over the last stretch of the run. */
-  econMul(): number { return (this.compress / 1.5) * TOWER_INCOME_BAND[this.incomeBand()]; }
+  econMul(): number { if (this.mods.noIncome) return 0; return (this.compress / 1.5) * TOWER_INCOME_BAND[this.incomeBand()]; }
   /** Income eases off in two steps: 0 = first 60% of the run, 1 = up to 83%, 2 = the last 17%. */
   incomeBand(): 0 | 1 | 2 { const f = this.round / this.total; return f > 0.83 ? 2 : f > 0.6 ? 1 : 0; }
   /** Freeplay (past the win): rounds beyond the finish line. */
@@ -591,6 +603,7 @@ export class Game {
     if (m.cats && !m.cats.includes(def.cat)) return 'Not allowed in this challenge';
     if (m.ids && !m.ids.includes(def.id)) return 'Not in your loadout';
     if (m.towerCap && this.towers.length >= m.towerCap) return `Tower limit reached (${m.towerCap})`;
+    if (m.spendCap && this.spentTotal + this.towerCost(def) > m.spendCap) return `Over the spending limit ($${m.spendCap.toLocaleString()})`;
     return null;
   }
 
@@ -694,7 +707,7 @@ export class Game {
     if (!this.canBuy(t, path)) return false;
     const cost = this.upgradeCost(t, path);
     if (this.cash < cost) return false;
-    this.cash -= cost; this.spentTotal += cost; this.gUpSpend += cost;
+    this.cash -= cost; this.spentTotal += cost; this.gUpSpend += cost; this.tiersBought++;
     t.spent += cost;
     t.tiers[path]++;
     this.glog('u', t.def.id, t.x, t.y, path);
@@ -718,6 +731,7 @@ export class Game {
   }
 
   sell(uid: number) {
+    if (this.mods.noSell) return;
     this.sells++;
     const i = this.towers.findIndex((x) => x.uid === uid);
     if (i < 0) return;
@@ -958,7 +972,7 @@ export class Game {
         this.say(nx[0] > this.insetTarget[0] ? `Warning: the ${this.hazardName()} advances next round. Towers past the red line will be refunded.` : 'More land opens up next round!', 6);
       }
     }
-    const bonus = Math.round((100 + this.round) * this.compress * ROUND_BONUS_BAND[this.incomeBand()] * (this.mods.cashMul ?? 1) * this.perk.income) * (this.twist?.id === 'bounty' ? 2 : 1);
+    const bonus = Math.round((100 + this.round) * this.compress * ROUND_BONUS_BAND[this.incomeBand()] * (this.mods.noIncome ? 0 : 1) * (this.mods.cashMul ?? 1) * this.perk.income) * (this.twist?.id === 'bounty' ? 2 : 1);
     this.clearMoments();
     let perfect = 0;
     if (this.momentsOn && this.perfectMode !== 'off' && !this.momOff.has('perfect') && !this.over && this.roundLeaked === 0 && this.roundCombo >= 20) { this.perfects++; this.perfectBonus = this.perfectMode === 'light' ? Math.min(15, this.perfectBonus + 3) : Math.min(60, this.perfectBonus + 5); perfect = 1; this.st('perfect'); }
@@ -1258,7 +1272,7 @@ export class Game {
       }
       this.text(b.x, b.y - d.size - 12, 'PARASITES!', '#9aff6a', 12);
     }
-    { const pay = d.cash * mul * this.popTaper() * this.compress * (this.restrict === 'lean' ? 0.5 : 1) * (this.mods.popMul ?? 1) * this.perk.pop * (this.evSet.has('lucky') ? 1.5 : 1); this.cash += this.skim(pay); this.roundPopCash += pay; }
+    { const pay = d.cash * mul * this.popTaper() * this.compress * (this.restrict === 'lean' ? 0.5 : 1) * (this.mods.noIncome ? 0 : (this.mods.popMul ?? 1)) * this.perk.pop * (this.evSet.has('lucky') ? 1.5 : 1); this.cash += this.skim(pay); this.roundPopCash += pay; }
     this.pops++;
     { const fx = this.fx; fx.silence = 0; fx.burstN++; fx.binAcc++; const path = this.map.paths[b.lane]; if (path) { const rem = path.len - b.dist; if (rem > 0 && rem < fx.closest) fx.closest = rem; } if (d.hp > fx.bigPop) fx.bigPop = d.hp; this.cnt('popRbe', d.rbe ?? 1); }
     this.st('pop:' + d.id); if (b.gold) this.st('popGold'); if (b.camo) this.st('popCamo'); if (this.isCeramic(b)) this.st('popCeramic');

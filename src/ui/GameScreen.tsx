@@ -872,7 +872,7 @@ export function GameScreen({ mapIdx, diff, data, update, onQuit, onRestart, onNe
         {/* HUD */}
         <div className="hud">
           <div className="hud-stat"><Heart size={20} /><CashNum v={snap.lives} /></div>
-          <div className="hud-stat wallet"><Coin size={20} /><CashNum v={snap.cash} /><WalletFx cash={snap.cash} />{snap.debt > 0 && <small className="debt" title="Owed on your Advance. 40% of pop pay, round bonus, tower income and orchard crates repays it.">owe ${snap.debt.toLocaleString()}</small>}{snap.banked > 0 && <small className="banked" title="Stored in your Reserves. Select a Reserve and tap Withdraw to spend it.">+${snap.banked.toLocaleString()} banked</small>}</div>
+          <div className="hud-stat wallet"><Coin size={20} /><CashNum v={snap.cash} /><WalletFx cash={snap.cash} />{snap.debt > 0 && <small className="debt" title="Owed on your Advance. 40% of pop pay, round bonus, tower income and orchard crates repays it.">owe ${snap.debt.toLocaleString()}</small>}{snap.caps && <small className="banked" title="This run's limits. Selling gives nothing back to a limit.">{snap.caps.spendCap > 0 && `spent $${snap.caps.spent.toLocaleString()}/${snap.caps.spendCap.toLocaleString()}`}{snap.caps.spendCap > 0 && snap.caps.tierCap > 0 && ' · '}{snap.caps.tierCap > 0 && `tiers ${snap.caps.tiers}/${snap.caps.tierCap}`}</small>}{snap.banked > 0 && <small className="banked" title="Stored in your Reserves. Select a Reserve and tap Withdraw to spend it.">+${snap.banked.toLocaleString()} banked</small>}</div>
           <div className="hud-stat round">{snap.roundActive ? <>Balloon <b>{rc.x}</b><span> /{rc.y}</span></> : <>Round <b className={snap.round >= 1 ? 'rd-done' : undefined}>{Math.max(1, snap.round)}</b><span>/{snap.total}</span></>}
             {(() => {
               const live = snap.roundActive, hold = !live && (!!snap.over || !!bad || cheer > 0) && split.rel > 0;
@@ -1134,7 +1134,7 @@ export function GameScreen({ mapIdx, diff, data, update, onQuit, onRestart, onNe
             <div className="ghost-ctl sel-ctl" ref={selCtlRef}>
               <button className={'gbtn ok' + (canBuy ? '' : ' poor')} aria-disabled={!canBuy} title={canBuy ? `Buy another ${selected.def.name} ($${cost})` : 'Not enough cash'}
                 onClick={() => { audio.init(); audio.play('click'); if (!canBuy) return; startPlacing(selected.def.id); }} aria-label="Buy another"><Ai k="plus" size={24} /></button>
-              <button className="gbtn sell" title={`Sell for $${game.sellValue(selected)}`} onClick={() => { audio.init(); audio.play('click'); trySell(selected.uid); }} aria-label="Sell" aria-pressed={sellAsk === selected.uid}><Ai k="coin" size={24} /></button>
+              <button className="gbtn sell" disabled={!!game.mods.noSell} title={game.mods.noSell ? 'Selling is off in this mode' : `Sell for $${game.sellValue(selected)}`} onClick={() => { audio.init(); audio.play('click'); trySell(selected.uid); }} aria-label="Sell" aria-pressed={sellAsk === selected.uid}><Ai k="coin" size={24} /></button>
             </div>
           );
         })()}
@@ -1607,7 +1607,7 @@ function UpgradePanel({ game, t, cash, onClose, pin, top, sellAsk, trySell }: { 
             <Bolt size={16} /> {ABILITY_NAMES[t.s.ability]}{t.s.ability === 'advance' ? (game.debt > 0 ? ` (owe $${Math.ceil(game.debt)})` : ` +$${game.advanceAmount()}`) : ''}{t.abilityCd > 0 ? ` ${Math.ceil(t.abilityCd)}s` : ''}
           </button>
         )}
-        <button className="btn btn-sell" onClick={() => trySell(t.uid)}><Ai k="coin" />{sellAsk === t.uid ? 'Tap to confirm' : 'Sell'} <Coin size={13} />{game.sellValue(t)}</button>
+        <button className="btn btn-sell" disabled={!!game.mods.noSell} title={game.mods.noSell ? 'Selling is off in this mode' : undefined} onClick={() => trySell(t.uid)}><Ai k="coin" />{sellAsk === t.uid ? 'Tap to confirm' : 'Sell'} <Coin size={13} />{game.sellValue(t)}</button>
       </div>
     </div>
   );

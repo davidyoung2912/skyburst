@@ -12,6 +12,12 @@ export interface Mods {
   towerCap?: number;            // max towers on the map
   cats?: Category[];            // only these tower categories may be built
   noUpgrades?: boolean;
+  /** Rule-set switches (modes): see modes.ts */
+  pure?: boolean;               // no meta perks: Workshop and Mastery bonuses are ignored (challenge runs already are)
+  noSell?: boolean;             // towers cannot be sold
+  noIncome?: boolean;           // no pop pay, round bonus, tower income, crates or interest (Deflation)
+  spendCap?: number;            // Least Cash: total cash spent on towers and upgrades may not pass this
+  tierCap?: number;             // Least Tiers: total upgrade tiers bought may not pass this
   cashMul?: number;             // multiplies starting cash and round income
   popMul?: number;              // multiplies cash from pops
   startCash?: number;
@@ -58,6 +64,11 @@ export const modChips = (m: Mods): string[] => {
   if (m.towerCap) c.push(`Max ${m.towerCap} towers`);
   if (m.cats) c.push(m.cats.length === 1 ? `${CAT_NAMES[m.cats[0]]} only` : m.cats.map((x) => CAT_NAMES[x]).join(' + ') + ' only');
   if (m.noUpgrades) c.push('No upgrades');
+  if (m.pure) c.push('Pure: no perks');
+  if (m.noSell) c.push('No selling');
+  if (m.noIncome) c.push('No income');
+  if (m.spendCap) c.push(`Spend up to $${m.spendCap.toLocaleString()}`);
+  if (m.tierCap) c.push(`${m.tierCap} upgrade tiers`);
   if (m.cashMul && m.cashMul !== 1) c.push(`${Math.round(m.cashMul * 100)}% cash`);
   if (m.popMul && m.popMul !== 1) c.push(`Pops pay ${Math.round(m.popMul * 100)}%`);
   if (m.blocked) c.push('Blocked ground');
