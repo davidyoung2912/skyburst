@@ -59,7 +59,7 @@ export const COMPARE: Cmp[] = [
   { dim: 'Heroes', top: 'A roster of 16 to 17 levelling heroes with skins (BTD6).', sky: `${COUNTS.heroes} heroes, one per run, levelling 1 to 10 with two free abilities and a quip each.`,
     edge: 'Every hero is a different play style and shares the tower rules, so Hint, Optimize, intel and counters all understand them.',
     how: 'Heroes are towers with an XP track, so they reuse targeting, upgrades and intel instead of a separate system.', gap: 'Smaller roster, no hero skins or voice acting.' },
-  { dim: 'Teaching and onboarding', top: 'Tutorials and tooltips; Plants vs. Zombies teaches by pacing.', sky: 'Twelve starter towers, two more per map cleared, tips triggered by the matching mistake, a full Guide, an Encyclopedia, a Practice range and a Quiz.',
+  { dim: 'Teaching and onboarding', top: 'Tutorials and tooltips; Plants vs. Zombies teaches by pacing.', sky: 'Twelve starter towers per map style, four mid-run tower drafts, tips triggered by the matching mistake, a full Guide, an Encyclopedia, a Practice range and a Quiz.',
     edge: 'Teaching reacts to your actual mistakes, and every tower, balloon and event can be inspected.',
     how: 'Tips are event driven (a leak of a type nothing can hit fires the camo tip), not a fixed slideshow, and every tip can be skipped.', gap: 'No voiced or animated tutorial level.' },
   { dim: 'Fair failure', top: 'Pause, speed control and continues (Defender\'s Quest, BTD6).', sky: 'Pause with commands live, 0.5x to 3x speed, round-start checkpoints with rewind, a bad-round replay, the Run Coach and Undo for fresh placements.',

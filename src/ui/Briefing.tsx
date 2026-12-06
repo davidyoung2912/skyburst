@@ -13,8 +13,8 @@ const ROLE: Record<BriefBalloon['role'], string> = { ladder: 'Basics', signature
 const RATE = { strong: ['★', '#7bea4a', 'Strong here'], ok: ['○', '#ffd23a', 'Useful'], weak: ['✕', '#ff6a5a', 'Blunted here'] } as const;
 
 /** Shown before a campaign map: what is coming, which of your towers are good against it, when drafts happen. */
-export function Briefing({ map, diff, len, waveSet, pace, onStart, onBack }: { map: number; diff: Difficulty['id']; len?: MapLength; waveSet: number; pace: number; onStart: () => void; onBack: () => void }) {
-  const b = useMemo(() => briefingFor(map, diff, len ?? 'normal', waveSet, pace), [map, diff, len, waveSet, pace]);
+export function Briefing({ map, diff, len, waveSet, pace, roundsMul = 1, onStart, onBack }: { map: number; diff: Difficulty['id']; len?: MapLength; waveSet: number; pace: number; roundsMul?: number; onStart: () => void; onBack: () => void }) {
+  const b = useMemo(() => briefingFor(map, diff, len ?? 'normal', waveSet, pace, roundsMul), [map, diff, len, waveSet, pace, roundsMul]);
   const [sel, setSel] = useState<string | null>(null);
   const starters = new Set(startersFor(map));
   const th = THEMES[Math.min(9, b.style.id)];

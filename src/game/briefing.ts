@@ -23,8 +23,8 @@ const flagsOf = (id: string): string[] => {
   return [d.camo && 'camo', d.regen && 'regrows', d.armor && 'armor', d.shield && 'shield', d.heal && 'heals', d.noSlow && 'unslowable', ...d.immune.map((x) => x + '-proof'), d.speed >= 3.5 && 'fast'].filter(Boolean) as string[];
 };
 
-export function briefingFor(mapIdx: number, diff: Difficulty['id'], len: MapLength = 'normal', waveSet = 0, pace = 1): Briefing {
-  const style = styleOfMap(mapIdx), total = lenRounds(diff, len), map = getMap(mapIdx), lanes = map.entries.length;
+export function briefingFor(mapIdx: number, diff: Difficulty['id'], len: MapLength = 'normal', waveSet = 0, pace = 1, roundsMul = 1): Briefing {
+  const style = styleOfMap(mapIdx), total = Math.max(5, Math.round(lenRounds(diff, len) * roundsMul)), map = getMap(mapIdx), lanes = map.entries.length;
   const sched = wavePace(pace * (diff === 'easy' ? 0.88 : 1), () => genStyledSchedule(total, mapIdx, lanes, waveSet));
   const cur = curriculum(mapIdx, total);
   const first = new Map<string, number>();

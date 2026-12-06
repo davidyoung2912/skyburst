@@ -23,7 +23,9 @@ export function draftRounds(total: number): number[] {
 }
 
 const WINDOW = 9;
-const pool = TOWER_LIST.filter((t) => !isHero(t.id));
+/** Towers the earlier balance notes found far stronger per dollar than the rest: never offered by a draft. */
+const OUTSIZED = new Set(['slick', 'chime', 'chrono', 'spire']);
+const pool = TOWER_LIST.filter((t) => !isHero(t.id) && !OUTSIZED.has(t.id));
 const cost = (id: string) => pool.find((t) => t.id === id)?.cost ?? 0;
 
 export function makeDraft(mapIdx: number, total: number, waveSet: number, n: number, round: number, owned: Set<string>): DraftOffer {
@@ -38,7 +40,7 @@ export function makeDraft(mapIdx: number, total: number, waveSet: number, n: num
   const soon = cur.order.filter((id) => { const r = cur.intro.get(id) ?? 1e9; return r >= round && r <= round + WINDOW; });
   for (const threat of soon) {
     const list = (st.answers[threat] ?? []).filter(exists);
-    if (!list.length || list.some((id) => owned.has(id))) continue;
+    if (!list.length || list.filter((id) => owned.has(id)).length >= 2) continue;   // already well covered
     const id = list.find((x) => !has(x));
     if (id) { picked.push({ id, why: `Counters ${nameOf(threat)}, arriving round ${cur.intro.get(threat)}` }); break; }
   }

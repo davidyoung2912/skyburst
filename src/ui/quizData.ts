@@ -9,7 +9,7 @@ export const GUIDE_QUIZ: QuizQ[] = [
   { q: 'How much of a tower\'s cost do you get back when you sell it?', a: '70%', wrong: ['50%', '85%', '100%'] },
   { q: 'How many lives do you get on Expert?', a: '25', wrong: ['50', '100', '150'] },
   { q: 'How many towers do you start with unlocked?', a: '12', wrong: ['6', '15', '20'] },
-  { q: 'How many towers does clearing a map for the first time unlock?', a: '3', wrong: ['1', '5', '10'] },
+  { q: 'How many towers do you keep from each mid-run draft?', a: '2 of 3', wrong: ['1 of 3', 'All 3', '2 of 5'] },
   { q: 'What does Strong targeting do?', a: 'Shoots the toughest balloon in range', wrong: ['Shoots the balloon closest to the exit', 'Shoots the balloon closest to the tower', 'Shoots the newest balloon'] },
   { q: 'How many heroes can you field in one run?', a: 'One', wrong: ['Two', 'Three', 'All six'] },
   { q: 'What is a hero\'s maximum level?', a: '10', wrong: ['5', '15', '20'] },
