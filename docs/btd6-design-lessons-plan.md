@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft for review. **No game code has been changed.** |
+| **Status** | **Phases 0-5 implemented** (see section 10). Phase 6 (Legend degrees) not built, by decision D2. |
 | **Input** | https://teemo.dev/game-design/bloons-td-6/wiki/knowledge/ (the Monkey Knowledge index) and the wiki's design hub, read through these pages: `systems/` `core-loop`, `rounds-and-economy`, `prices-discounts-and-selling`, `towers-and-upgrade-paths`, `support-buffs-and-stacking`, `paragon-power-and-degrees`, `progression-and-meta`, `rogue-legends-runs-and-artifacts`, `quests-challenges-and-rule-sets`, `maps-and-modes`, `bloons-and-properties`. Not read: `heroes`, `paragons-and-late-game`, `presentation-and-live-service`. |
 | **Related** | `docs/farm-economy-plan.md` (phases 0-3 shipped in 228cf14), `docs/style-identity-plan.md`, `docs/btd6_*.md` reference notes |
 | **Validation** | By reasoning, arithmetic and manual play. The headless balance harness (`tools/balance`) is dropped, so every number below is a **starting value**, not a tuned one. |
@@ -36,7 +36,7 @@ The URL given is the Monkey Knowledge (MK) index: a table of 134 permanent perks
 
 **Recommended order:** D, B, C, H first (rules hygiene, each a few lines, no new UI). Then A, K, M. Then E, which unlocks F, G, O. Then I and J. L last, only if wanted.
 
-**Decisions I need from you** are in §8. The three that change the plan most are D1 (how far to take the rule-set refactor), D2 (do you want a Legend/Paragon rework at all) and D3 (should perks ever be disabled for ranked or challenge play).
+**Decisions** are in §8; all were resolved by taking my recommendations (see §10 for what that meant in code). The three that change the plan most are D1 (how far to take the rule-set refactor), D2 (do you want a Legend/Paragon rework at all) and D3 (should perks ever be disabled for ranked or challenge play).
 
 ---
 
@@ -330,11 +330,25 @@ Each phase is one commit named "Phase N: ...", as in the earlier plans.
 
 ---
 
-## Appendix A: aura stacking audit (to be filled in Phase 0)
+## Appendix A: aura stacking audit (filled from `computeBuffs`, `engine.ts`)
 
-| Tower | Aura | Effect | Today: stacks with same tower? | Today: stacks with others? | Proposed name / limit |
-|---|---|---|---|---|---|
-| (list every support/aura tower from `towers.ts`) | | | | | |
+The buff pass takes the **maximum** across every tower in range for each aura kind, so no aura kind stacks with itself today. Different kinds combine. This is the BTD6 rule already, so P2 needed documentation, not a change.
+
+| Aura kind (Stats field) | Combines across sources by | Cap | Notes |
+|---|---|---|---|
+| `buffRate` (fire rate) | max | none | rate = base / (1 + best) |
+| `buffDmg` (+damage) | max | none | added to damage, not multiplied |
+| `buffPierce` | max | none | |
+| `buffRange` | max | none | multiplicative with perks and weather |
+| `buffBlimp` | max | none | |
+| `haste` (ability haste) | max | none | |
+| `grantCamo`, `grantLead` | any (boolean) | n/a | |
+| `discount` | max | 35% per tower | now tiers 1-3 only (P3) |
+| `refund` (Salvage Yard) | max | 95% (P1) | custom 100% sell setting still allowed |
+| `scrapPay` | max | none | flat per sale |
+| `auraSlow` (balloon slow) | **not audited** | n/a | read when next touched |
+
+Per-tower rows were not needed: the rule is uniform in code.
 
 ## Appendix B: wiki facts used, for reference
 
@@ -355,3 +369,39 @@ Each phase is one commit named "Phase N: ...", as in the earlier plans.
 | Rogue rarity | Rare 15% + 5%/stage, Legendary 1% + 0.5%/stage | `rogue-legends-runs-and-artifacts` |
 | Rogue XP shop cost | `c_k = c_0 (1 + 0.25(k-1))` | `rogue-legends-runs-and-artifacts` |
 | Rule set | -1 = default; limits, switches, price factors | `quests-challenges-and-rule-sets` |
+
+
+---
+
+## 10. Implementation record (what shipped, and where it differs from the plan)
+
+Decisions taken: D1 wrapper plus new fields, D2 no Legend degrees, D3 perks off for competitive runs, D4 three medal modes, D5 caps count what you bought, D6 gentler taper, D7 roster slots only, D8 not needed. Existing saves do not need migrating (you chose a full reset), so no version bump or migration code was written.
+
+| Phase | Commit subject | Shipped |
+|---|---|---|
+| 1 | Phase 1: sell refund cap, discount tier cap, stacking rule documented | `REFUND_CAP` 0.95 and `DISCOUNT_TIER_CAP` 3 in `towers.ts`; `refundShare()` and the capped `upgradeCost` in `engine.ts`; Salvage Yard "Total Recall" now keeps the 95% cap and pays +$100 per sale; Rules tab rows (Selling, Aura discounts, Stacking rule); guide text |
+| 2 | Phase 2: stepped income bands, freeplay schedule, road time | `incomeBand()` with pop pay x1/0.8/0.5, tower income x1/0.9/0.75, round bonus x1/1/0.85 at 0-60% / 60-83% / 83%+ of the run; freeplay HP bands and speed steps; "road N s for a red balloon" in the briefing |
+| 3 | Phase 3: rule switches on Mods | `pure`, `noSell`, `noIncome`, `spendCap`, `tierCap`, `bonusMul` on `Mods`; enforcement in `engine.ts`; chips; HUD readout of spend and tier limits; sell buttons disabled when selling is off |
+| 4 | Phase 4: mode catalogue | `src/game/modes.ts` (7 modes), a Modes tab in Challenges with map picker, medals for three modes, Rules section, trophies |
+| 5 | Phase 5: Command Rank, curses, quests | `src/game/command.ts`, `quests.ts`, curses in `challenges.ts`, Quests tab, curse picker in Perk Run, Command XP on the end screen, 11 trophies |
+
+### Differences from the plan, with reasons
+
+- **No separate `RuleSet` type or resolver (P8).** `Mods` already carried most of the planned fields (`cashMul`, `popMul`, `hpMul`, `startCash`, `towerCap`, `cats`, `ids`, `noUpgrades`, `rounds`, `lives`), so a wrapper would have added indirection and no behaviour. The new fields were added to `Mods` directly. That is the same outcome as D1's "wrapper plus new fields" without a layer that does nothing.
+- **Pure (P4) is mostly already true.** Workshop perks are only applied on campaign runs (`GameScreen.tsx`, `if (chal || daily) return`), so the ladder, weekly gauntlet, daily and every mode are already pure. The flag is therefore a label plus the Pure Run mode (no selling); Command Rank roster slots also apply only to campaign maps. D3 is satisfied without a behaviour change on the gauntlet.
+- **Discount cap wording (P3).** The plan text was ambiguous. Implemented as: aura discounts apply while buying tiers 1-3; tier 4 and the Legend are never discounted (the purpose the plan states).
+- **Total Recall (P1).** The 95% ceiling would have made the old "100% refund" tier meaningless, so that tier now pays a flat $100 per sale instead.
+- **Freeplay HP (P6).** The code already grew HP by 8% of base per round, so the plan's gentler 2% start would have been a silent nerf. Bands are 8% / 12% / 25% / 50% per round (20 / 30 / 50 / open rounds). Stun resistance was not built.
+- **Mastery renamed Command Rank (P11).** "Mastery" already names a map-clear bitmask in `progress.ts`. Cosmetic rewards were not built; ranks give starting-roster towers only (D7).
+- **Odd-play goals (P11).** Most of the planned goals already exist as trophy counters (`min8`, `noUp`, `noSell`, `only:<category>`). Added a "Modes, Curses and Quests" trophy group (11 trophies) instead of new per-round goals.
+- **Curse rarity scaling (P12) not built.** Run-mode perks have no rarity tiers, so there was nothing to scale. Five curses shipped with a +100% bonus cap.
+- **Quests (P13)** are generated from the style table (20 rounds, Easy, the style's starting roster, its own curriculum). Completion is a flag per quest, not stars.
+
+### Not done
+
+- **Start-round offset** (P8 last field): needs the schedule to price skipped rounds. Deferred.
+- **Reverse mode** (P10): track reversal with forks, bridges and rails is not trivial. Deferred.
+- **Stun/slow resistance in freeplay** (P6 optional).
+- **Phase 0 audits 1-4** (pierce/damage alternation, introduction cadence, immunity coverage, throughput sanity). Only Appendix A was done. These are read-only and can be run any time.
+- **Phase 6 Legend degrees**: not built, per D2.
+- **No gameplay was run.** The only checks were `npm run tc` and `npm run build`. Every number is an untuned starting value (Deflation $9,000 over 25 rounds, Least Cash $12,000, Least Tiers 16, curse bonuses, rank curve). Deflation and Least Cash in particular need a manual play-through.
