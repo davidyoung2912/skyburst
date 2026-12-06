@@ -10,6 +10,8 @@ import { CARD_BY_ID } from './mission';
 import { applyScheduleMods, genSchedule, genWave, roundIntro, RoundPlan, withPace } from './waves';
 import { genStyledSchedule, styledIntro } from './styledWaves';
 import { DraftOffer, draftRounds, makeDraft } from './drafts';
+import { roundXpPool, upgradeXpReq, xpFor } from './towerxp';
+import { styleTier } from './styles';
 import { Mods, PERKS } from './challenges';
 import { FIELD_BY_ID, fieldUpCost } from './field';
 import { STRIKE_BY_ID, STRIKE_MAX, strikeRadius, strikeUpCost } from './ordnance';
@@ -95,7 +97,7 @@ type Listener = () => void;
 // ── round-start checkpoint: a cycle-safe deep copy of the run state ──
 /** The combo bonus stops growing at this streak length (the streak itself keeps counting). */
 const COMBO_PAY_CAP = 30;
-const CK_SKIP = new Set(['notices', 'noteId', 'ghost', 'reloc', 'lastPlace', 'previewRange', 'calm', 'cbSafe', 'combo', 'comboT', 'bossT', 'bossName', 'bannerT', 'bannerText', 'bannerSub', 'bannerCol', 'lastBlast', 'aim', 'hitStopT', 'autoPending', 'cheerBusy', 'listeners', 'map', 'schedule', 'diff', 'mods', 'onTip', 'onRoundEnd', 'checkpoint', 'goalOffer', 'goalResult', 'goalsOn', 'grid', 'tmp', 'tmp2', 'moments', 'storm', 'glitch', 'fork', 'bossWarn', 'momT', 'glitchT', 'heroWinT', 'rescueT', 'forkT', 'twist', 'twistSpd', 'bossWarnRound', 'slowT', 'autoT', 'momentsOn', 'momUid', 'momCool', 'momOff', 'momGap', 'raidMul', 'streak', 'rocks', 'mood', 'moodT', 'bountyLine', 'bountyT', 'escortLine', 'escortT', 'escortAt', 'rally', 'flare', 'flareT', 'chain', 'chainT', 'merchantT', 'merchant', 'roundCombo', 'fcKind', 'fcT']);
+const CK_SKIP = new Set(['towerXp', 'runXp', 'runUnlocks', 'xpAwardedRound', 'onXp', 'notices', 'noteId', 'ghost', 'reloc', 'lastPlace', 'previewRange', 'calm', 'cbSafe', 'combo', 'comboT', 'bossT', 'bossName', 'bannerT', 'bannerText', 'bannerSub', 'bannerCol', 'lastBlast', 'aim', 'hitStopT', 'autoPending', 'cheerBusy', 'listeners', 'map', 'schedule', 'diff', 'mods', 'onTip', 'onRoundEnd', 'checkpoint', 'goalOffer', 'goalResult', 'goalsOn', 'grid', 'tmp', 'tmp2', 'moments', 'storm', 'glitch', 'fork', 'bossWarn', 'momT', 'glitchT', 'heroWinT', 'rescueT', 'forkT', 'twist', 'twistSpd', 'bossWarnRound', 'slowT', 'autoT', 'momentsOn', 'momUid', 'momCool', 'momOff', 'momGap', 'raidMul', 'streak', 'rocks', 'mood', 'moodT', 'bountyLine', 'bountyT', 'escortLine', 'escortT', 'escortAt', 'rally', 'flare', 'flareT', 'chain', 'chainT', 'merchantT', 'merchant', 'roundCombo', 'fcKind', 'fcT']);
 const CK_TRANSIENT = ['balloons', 'projs', 'lobs', 'strikes', 'particles', 'rings', 'beams', 'bolts', 'texts', 'vortices', 'clouds', 'chainQ', 'tethers', 'fields', 'rollers', 'nets', 'storms', 'magnets', 'meteors', 'fxQueue', 'zones'];
 function deepCopy<T>(v: T, memo: Map<any, any> = new Map()): T {
   if (v === null || typeof v !== 'object') return v;
@@ -329,14 +331,46 @@ export class Game {
   // ───────────── Economy / placement ─────────────
   towerCost(def: TowerDef) { return Math.round((def.cost * this.costMul * (this.evSet.has('tremor') ? 0.8 : 1)) / 5) * 5; }
   legendIds: string[] = [];
+  /** Tower XP gate. towerXp is the account's balances (null = no gate: challenges, practice, "unlock all upgrades"). */
+  towerXp: Record<string, number> | null = null;
+  runXp: Record<string, number> = {}; runUnlocks: string[] = []; xpAwardedRound = 0;
+  onXp?: (gain: Record<string, number>) => void;
+  /** XP still missing for the next upgrade of this path, or null when it is unlocked. */
+  xpLock(t: Tower, path: number): { need: number; have: number } | null {
+    if (!this.towerXp) return null;
+    const need = upgradeXpReq(t.def, t.tiers[path]), have = xpFor(this.towerXp, t.def.id);
+    return have >= need ? null : { need, have };
+  }
+  /** End of a completed round: split the pool by money invested per tower type, keep it on the account, announce new unlocks. */
+  private awardXp() {
+    if (!this.towerXp || this.round <= this.xpAwardedRound) return;
+    this.xpAwardedRound = this.round;
+    const spent: Record<string, number> = {}; let tot = 0;
+    for (const t of this.towers) { if (isHero(t.def.id)) continue; spent[t.def.id] = (spent[t.def.id] ?? 0) + t.spent; tot += t.spent; }
+    if (tot <= 0) return;
+    const pool = roundXpPool(this.round, this.total, this.diff.id, styleTier(Math.floor(this.map.idx / 5)));
+    const gain: Record<string, number> = {};
+    for (const id of Object.keys(spent)) {
+      const g = pool * spent[id] / tot, def = TOWERS[id], before = xpFor(this.towerXp, id), after = before + g;
+      gain[id] = g; this.towerXp[id] = after; this.runXp[id] = (this.runXp[id] ?? 0) + g;
+      for (let p = 0; p < 3; p++) for (let k = 0; k < 5; k++) {
+        const req = upgradeXpReq(def, k);
+        if (req > 0 && before < req && after >= req) { const nm = upAt(def, p, k)?.name; if (nm) this.runUnlocks.push(`${def.name}: ${nm}`); }
+      }
+    }
+    if (this.runUnlocks.length) this.say('New upgrade unlocked: ' + this.runUnlocks[this.runUnlocks.length - 1], 4);
+    this.onXp?.(gain);
+  }
   /** Can this path be upgraded right now (tier rules plus: one Legend per tower type per game)? */
   canBuy(t: Tower, path: number): boolean {
     const c = canUpgrade(t.tiers, path); if (!c.ok) return false;
+    if (this.xpLock(t, path)) return false;
     if (this.restrict === 'noUp' && this.roundActive) return false;
     return !(t.tiers[path] === MAX_TIER && this.legendIds.includes(t.def.id));
   }
   buyReason(t: Tower, path: number): string | undefined {
     const c = canUpgrade(t.tiers, path); if (!c.ok) return c.reason;
+    const xl = this.xpLock(t, path); if (xl) return `Needs ${xl.need.toLocaleString()} ${t.def.name} XP (you have ${Math.floor(xl.have).toLocaleString()})`;
     if (this.restrict === 'noUp' && this.roundActive) return 'Round goal: upgrades are locked until the round ends';
     if (t.tiers[path] === MAX_TIER && this.legendIds.includes(t.def.id)) return 'You already own a ' + t.def.name + ' Legend';
     return undefined;
@@ -884,6 +918,7 @@ export class Game {
       }
     }
     this.spikes = this.spikes.filter((s) => s.life > 5);
+    if (!this.over) this.awardXp();
     if (this.draftOn() && !this.freeplay && this.round < this.total) { const dr = draftRounds(this.total); if (dr.includes(this.round + 1)) { this.draftOffer = makeDraft(this.map.idx, this.total, this.waveSet, dr.indexOf(this.round + 1), this.round + 1, this.unlocked!); this.say('Reinforcements: choose two new towers.', 4); } }
     if (this.round === this.total && !this.freeplay) {
       this.over = 'win';

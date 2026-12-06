@@ -120,6 +120,7 @@ export function GameScreen({ mapIdx, diff, data, update, onQuit, onRestart, onNe
     if (chal || daily) return;
     applyPerks(game, data.shop ?? []);
     if (!mode || mode === 'classic') game.unlocked = unlockedTowers(data, mapIdx);
+    if ((!mode || mode === 'classic') && !practice && isCampaignMap(mapIdx) && !data.allUpgrades) { game.towerXp = { ...(data.towerXp ?? {}) }; if (loadSave) game.xpAwardedRound = loadSave.round - 1; game.onXp = (gain) => update((s) => { const x = { ...(s.towerXp ?? {}) }; for (const [id, g] of Object.entries(gain)) x[id] = (x[id] ?? 0) + g; return { ...s, towerXp: x }; }); }
   }, [game]); // eslint-disable-line
   game.goalsOn = !chal && !daily && !data.goalsOff && !practice;
   game.raidersOn = !chal && !daily && !practice && !data.raidersOff;
@@ -1417,6 +1418,13 @@ export function GameScreen({ mapIdx, diff, data, update, onQuit, onRestart, onNe
             {endInfo && !chal && (
               <div className="end-meta">
                 <div className="score">Score <b>{endInfo.score.toLocaleString()}</b>{game.userMul !== 1 ? ` · custom difficulty ×${game.userMul}` : ''}{endInfo.assisted ? ' · assisted run, not eligible for best' : endInfo.best ? (endInfo.prev ? ' · NEW BEST!' : ' · first score') : ` · best ${endInfo.prev.toLocaleString()}`}{!endInfo.best && endInfo.prev > 0 ? ` (${(endInfo.prev - endInfo.score).toLocaleString()} to beat it)` : ''}</div>
+                {game.towerXp && Object.keys(game.runXp).length > 0 && (
+                  <div className="new-tower" style={{ textAlign: 'left' }}>
+                    <b>Tower XP earned</b>
+                    {Object.entries(game.runXp).sort((x, y) => y[1] - x[1]).slice(0, 6).map(([id, g]) => <div key={id}>{TOWERS[id]?.name}: +{Math.round(g).toLocaleString()} <small>(total {Math.floor(game.towerXp![id] ?? 0).toLocaleString()})</small></div>)}
+                    {game.runUnlocks.length > 0 && <div style={{ marginTop: 6 }}><b>Unlocked:</b> {[...new Set(game.runUnlocks)].slice(0, 8).join(' · ')}</div>}
+                  </div>
+                )}
                 {endInfo.unlocks.length > 0 && <div className="new-tower">New towers unlocked: {endInfo.unlocks.map((id) => TOWERS[id]?.name).join(', ')}</div>}
                 <ul className="report">{endReport(game, snap.over === 'win', endInfo.territory).map((l) => <li key={l}>{l}</li>)}</ul>
               </div>
