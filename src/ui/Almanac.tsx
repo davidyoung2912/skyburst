@@ -6,6 +6,7 @@ import { usePager, guideGroup, GUIDE_ORDER } from './infoPaging';
 import { TowerFx, BalloonLane } from './CardAnim';
 import { BALLOON_GROUPS, MAP_GROUPS } from './guideData';
 import { GuideContent } from './GuideContent';
+import { RulesContent } from './RulesContent';
 import { TowerCompare, ImmunityChart } from './NewUserTools';
 import React, { useEffect, useRef, useState } from 'react';
 import { BALLOON_LIST, TRAIT_INFO } from '../game/balloons';
@@ -31,7 +32,7 @@ const PATH_COLORS = ['#ffd23a', '#5affc8', '#ff6aff'];
 let MAP_USE_CACHE: Record<string, string[]> | null = null;
 
 export function Almanac({ onBack }: { onBack: () => void }) {
-  const [tab, setTab] = useState<'towers' | 'strikes' | 'summons' | 'engineering' | 'balloons' | 'raiders' | 'moments' | 'maps' | 'events' | 'trophies' | 'guide'>('towers');
+  const [tab, setTab] = useState<'towers' | 'strikes' | 'summons' | 'engineering' | 'balloons' | 'raiders' | 'moments' | 'maps' | 'events' | 'trophies' | 'guide' | 'rules'>('towers');
   useScreenTips(() => ['al:intro'], { delay: 1200 });
   useTipWhen(tab === 'balloons', 'al:balloons');
   useTipWhen(tab === 'maps', 'al:maps');
@@ -92,6 +93,7 @@ export function Almanac({ onBack }: { onBack: () => void }) {
       </header>
       <div className="alm-tabs">
         <button className={tab === 'guide' ? 'on' : ''} onClick={() => setTab('guide')}><span>Guide</span><small>How to</small></button>
+        <button className={tab === 'rules' ? 'on' : ''} onClick={() => setTab('rules')}><span>Rules</span><small>Exact</small></button>
         <button className={tab === 'maps' ? 'on' : ''} onClick={() => setTab('maps')}><span>Maps</span><small>{Object.keys(FEATURE_INFO).length}</small></button>
         <button className={tab === 'balloons' ? 'on' : ''} onClick={() => setTab('balloons')}><span>Balloons</span><small>{BALLOON_LIST.length}</small></button>
         <button className={tab === 'towers' ? 'on' : ''} onClick={() => setTab('towers')}><span>Towers</span><small>{TOWER_LIST.length}</small></button>
@@ -191,6 +193,11 @@ export function Almanac({ onBack }: { onBack: () => void }) {
         </div>
       ) : tab === 'guide' ? (
         <div className="alm-body" ref={bodyRef} style={{ position: 'relative' }}><GuideContent /></div>
+      ) : tab === 'rules' ? (
+        <div className="alm-body" ref={bodyRef} style={{ position: 'relative' }}>
+          <p className="alm-rule">The rulebook: every map and round mechanic with its exact numbers. Nothing here is hidden from you.</p>
+          <RulesContent />
+        </div>
       ) : tab === 'trophies' ? (
         <TrophyTab />
       ) : tab === 'events' ? (
