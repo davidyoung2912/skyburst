@@ -434,6 +434,10 @@ export class Game {
       if (f.life <= 0) { this.text(f.x, f.y - 10, 'Spoiled', '#b0a090', 13); this.fruit.splice(i, 1); }
     }
   }
+  /** Mouse hover collects a crate too (touch has to tap). */
+  hoverFruit(x: number, y: number) {
+    for (let i = this.fruit.length - 1; i >= 0; i--) if (Math.hypot(this.fruit[i].x - x, this.fruit[i].y - y) <= 28) { this.collectFruit(i); this.emit(); return; }
+  }
   private collectFruit(i: number, pay = 1) {
     const f = this.fruit[i]; this.fruit.splice(i, 1);
     const amt = Math.max(1, Math.round(this.skim(f.v * pay))); this.cash += amt; this.st('fruit');

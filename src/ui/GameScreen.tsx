@@ -679,6 +679,7 @@ export function GameScreen({ mapIdx, diff, data, update, onQuit, onRestart, onNe
     game.emit();
   };
   const onPointerMove = (e: React.PointerEvent) => {
+    if (e.pointerType === 'mouse' && game.fruit.length && rendRef.current && !game.paused) { const [hx, hy] = rendRef.current.toWorld(e.clientX, e.clientY); game.hoverFruit(hx, hy); }
     const pp = ptrs.current.get(e.pointerId);
     if (pp && pinch.current && ptrs.current.size >= 2) {
       const r = rendRef.current!, before = [...ptrs.current.values()];
@@ -1587,6 +1588,9 @@ function UpgradePanel({ game, t, cash, onClose, pin, top, sellAsk, trySell }: { 
           {modes.map((m) => <button key={m} className={t.target === m ? 'on' : ''} onClick={() => game.setTarget(t.uid, m)}>{m}</button>)}
         </div>
       )}
+      {(t.s.income > 0 || t.s.bank > 0 || t.s.crop > 0) && Math.abs(game.econMul() - 1) > 0.01 && (
+        <small className="econ-note">Upgrade text shows Medium amounts. Here income pays x{game.econMul().toFixed(2)}{game.round / game.total > 0.83 ? ' (late-run cut included)' : ''}.</small>
+      )}
       {t.s.bank > 0 && (() => {
         const bal = t.balance ?? 0, next = Math.min(t.s.bankCap, Math.round((bal + game.bankDeposit(t)) * (1 + t.s.interest))) - bal;
         return (
@@ -1600,7 +1604,7 @@ function UpgradePanel({ game, t, cash, onClose, pin, top, sellAsk, trySell }: { 
       <div className="upg-foot">
         {t.s.ability && (
           <button className={'btn btn-ability' + (t.abilityCd <= 0 ? ' ready' : '')} disabled={t.abilityCd > 0} onClick={() => game.activate(t.uid)}>
-            <Bolt size={16} /> {ABILITY_NAMES[t.s.ability]}{t.abilityCd > 0 ? ` ${Math.ceil(t.abilityCd)}s` : ''}
+            <Bolt size={16} /> {ABILITY_NAMES[t.s.ability]}{t.s.ability === 'advance' ? (game.debt > 0 ? ` (owe $${Math.ceil(game.debt)})` : ` +$${game.advanceAmount()}`) : ''}{t.abilityCd > 0 ? ` ${Math.ceil(t.abilityCd)}s` : ''}
           </button>
         )}
         <button className="btn btn-sell" onClick={() => trySell(t.uid)}><Ai k="coin" />{sellAsk === t.uid ? 'Tap to confirm' : 'Sell'} <Coin size={13} />{game.sellValue(t)}</button>

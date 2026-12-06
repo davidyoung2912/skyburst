@@ -3688,3 +3688,4 @@ html, body, * { scrollbar-width: none !important; -ms-overflow-style: none !impo
 .btn-withdraw { background: linear-gradient(#ffd23a, #c8921a); color: #3a2a00; box-shadow: 0 3px 0 #6a4a0a; }
 .btn-withdraw:disabled { opacity: 0.45; }
 .hud-stat.wallet .debt { margin-left: 6px; font-size: 12px; font-weight: 800; color: #ff8a7a; white-space: nowrap; }
+.econ-note { display: block; margin: 6px 2px 0; opacity: 0.75; font-size: 11px; }
